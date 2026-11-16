@@ -1,0 +1,220 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <!-- macOS Standard Squircle Outer Shadows for Light Background -->
+    <filter id="macOSDockShadow" x="-20%" y="-15%" width="140%" height="145%">
+      <feDropShadow dx="0" dy="24" stdDeviation="22" flood-color="#141E30" flood-opacity="0.22" />
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#141E30" flood-opacity="0.14" />
+    </filter>
+
+    <!-- Background Gradient: macOS Light Platinum Silver Material -->
+    <linearGradient id="bgLightGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="35%" stop-color="#F2F5F9" />
+      <stop offset="70%" stop-color="#E2E7F0" />
+      <stop offset="100%" stop-color="#D4DAE8" />
+    </linearGradient>
+
+    <!-- Radial Top Ambiance Glow -->
+    <radialGradient id="behindGlow" cx="50%" cy="30%" r="65%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.9" />
+      <stop offset="55%" stop-color="#EBF0F8" stop-opacity="0.4" />
+      <stop offset="100%" stop-color="#D4DAE8" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Inner Squircle Specular Rim -->
+    <linearGradient id="squircleRim" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.95" />
+      <stop offset="40%" stop-color="#E2E7F0" stop-opacity="0.6" />
+      <stop offset="100%" stop-color="#B8C2D4" stop-opacity="0.4" />
+    </linearGradient>
+
+    <!-- iPod Body: Anodized Classic Silver Metallic (High Luminance & Contrast) -->
+    <linearGradient id="silverBodyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="22%" stop-color="#F2F5FA" />
+      <stop offset="60%" stop-color="#D9DFEC" />
+      <stop offset="88%" stop-color="#BEC7D6" />
+      <stop offset="100%" stop-color="#A4ADC0" />
+    </linearGradient>
+
+    <!-- Polished Mirror-Finish Chrome Chamfer Edge -->
+    <linearGradient id="chromeChamfer" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#7B88A0" />
+      <stop offset="18%" stop-color="#FFFFFF" />
+      <stop offset="38%" stop-color="#67738B" />
+      <stop offset="70%" stop-color="#FFFFFF" />
+      <stop offset="88%" stop-color="#5A657A" />
+      <stop offset="100%" stop-color="#A2ADC2" />
+    </linearGradient>
+
+    <!-- Screen Display: Vibrant Glowing Apple Music Ruby to Cyan/Violet -->
+    <linearGradient id="screenDisplayGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF2A54" />
+      <stop offset="32%" stop-color="#BD27A0" />
+      <stop offset="68%" stop-color="#5E50DE" />
+      <stop offset="100%" stop-color="#007AFF" />
+    </linearGradient>
+
+    <!-- Screen Glare / Sheen -->
+    <linearGradient id="screenSheen" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.45" />
+      <stop offset="28%" stop-color="#FFFFFF" stop-opacity="0.1" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Click Wheel: Frosted Matte Platinum Silver -->
+    <radialGradient id="wheelPlatGrad" cx="50%" cy="44%" r="52%">
+      <stop offset="0%" stop-color="#F4F7FC" />
+      <stop offset="65%" stop-color="#D7DEEC" />
+      <stop offset="100%" stop-color="#BAC4D4" />
+    </radialGradient>
+
+    <!-- Center Select Button -->
+    <radialGradient id="centerBtnGrad" cx="50%" cy="38%" r="55%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="72%" stop-color="#E2E7F2" />
+      <stop offset="100%" stop-color="#C7CFDE" />
+    </radialGradient>
+
+    <!-- Specular Highlight for Top Edge -->
+    <linearGradient id="topSpecular" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.95" />
+      <stop offset="20%" stop-color="#FFFFFF" stop-opacity="0.3" />
+      <stop offset="60%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Realistic iPod Drop Shadow onto Squircle -->
+    <filter id="ipodShadow" x="-20%" y="-15%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="16" stdDeviation="18" flood-color="#141E30" flood-opacity="0.35" />
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#141E30" flood-opacity="0.20" />
+    </filter>
+
+    <!-- macOS Standard Squircle Clip (824x824 centered at 100,100) -->
+    <clipPath id="squircleClip">
+      <rect x="100" y="100" width="824" height="824" rx="185" ry="185" />
+    </clipPath>
+
+    <!-- Screen Glass Clip -->
+    <clipPath id="screenClip">
+      <rect x="350" y="256" width="324" height="208" rx="10" ry="10" />
+    </clipPath>
+  </defs>
+
+  <!-- OUTER SHADOW FOR MACOS DOCK -->
+  <rect x="100" y="100" width="824" height="824" rx="185" ry="185"
+        fill="#FFFFFF" filter="url(#macOSDockShadow)" opacity="0.9" />
+
+  <!-- SQUIRCLE CONTENT -->
+  <g clip-path="url(#squircleClip)">
+    <!-- 1. SQUIRCLE BACKGROUND -->
+    <rect x="100" y="100" width="824" height="824" rx="185" ry="185" fill="url(#bgLightGrad)" />
+    <rect x="100" y="100" width="824" height="824" rx="185" ry="185" fill="url(#behindGlow)" />
+
+    <!-- Subtle inner rim chamfer -->
+    <rect x="101.5" y="101.5" width="821" height="821" rx="183.5" ry="183.5"
+          fill="none" stroke="url(#squircleRim)" stroke-width="2" />
+
+    <!-- 2. THE SILVER iPOD CLASSIC (EXACT MATCH: 440x660, x=292, y=182) -->
+    <g filter="url(#ipodShadow)">
+      <!-- Main Metallic Body -->
+      <rect x="292" y="182" width="440" height="660" rx="44" ry="44" fill="url(#silverBodyGrad)" />
+
+      <!-- Polished Mirror-Finish Chrome Chamfer Edge -->
+      <rect x="292" y="182" width="440" height="660" rx="44" ry="44"
+            fill="none" stroke="url(#chromeChamfer)" stroke-width="2.5" />
+
+      <!-- Inner rim reflection highlight -->
+      <rect x="294.5" y="184.5" width="435" height="655" rx="41.5" ry="41.5"
+            fill="none" stroke="#FFFFFF" stroke-width="1" opacity="0.75" />
+    </g>
+
+    <!-- 3. RETINA COLOR DISPLAY -->
+    <!-- Black Glass Bezel Outer Frame -->
+    <rect x="338" y="244" width="348" height="232" rx="14" ry="14" fill="#0C0E14" stroke="#283040" stroke-width="2" />
+
+    <!-- Screen Content -->
+    <g clip-path="url(#screenClip)">
+      <rect x="350" y="256" width="324" height="208" rx="10" ry="10" fill="url(#screenDisplayGrad)" />
+
+      <!-- Equalizer / Waveform Music Graphic -->
+      <g opacity="0.36" fill="#FFFFFF">
+        <rect x="368" y="360" width="6" height="40" rx="3" />
+        <rect x="380" y="344" width="6" height="72" rx="3" />
+        <rect x="392" y="366" width="6" height="28" rx="3" />
+        <rect x="404" y="334" width="6" height="92" rx="3" />
+        <rect x="416" y="350" width="6" height="60" rx="3" />
+        <rect x="428" y="370" width="6" height="20" rx="3" />
+        <rect x="440" y="340" width="6" height="80" rx="3" />
+        <rect x="452" y="356" width="6" height="48" rx="3" />
+        <rect x="464" y="328" width="6" height="104" rx="3" />
+        <rect x="476" y="348" width="6" height="64" rx="3" />
+        <rect x="488" y="362" width="6" height="36" rx="3" />
+        <rect x="500" y="336" width="6" height="88" rx="3" />
+        <rect x="512" y="352" width="6" height="56" rx="3" />
+        <rect x="524" y="342" width="6" height="76" rx="3" />
+        <rect x="536" y="368" width="6" height="24" rx="3" />
+        <rect x="548" y="346" width="6" height="68" rx="3" />
+        <rect x="560" y="334" width="6" height="92" rx="3" />
+        <rect x="572" y="358" width="6" height="44" rx="3" />
+        <rect x="584" y="340" width="6" height="80" rx="3" />
+        <rect x="596" y="354" width="6" height="52" rx="3" />
+        <rect x="608" y="370" width="6" height="20" rx="3" />
+        <rect x="620" y="348" width="6" height="64" rx="3" />
+        <rect x="632" y="362" width="6" height="36" rx="3" />
+        <rect x="644" y="352" width="6" height="56" rx="3" />
+      </g>
+
+      <!-- Glowing Center Play Glyph -->
+      <polygon points="501,366 501,402 529,384" fill="#FFFFFF" opacity="0.95" />
+
+      <!-- Diagonal Glass Sheen Reflection -->
+      <polygon points="350,256 550,256 400,464 350,464" fill="url(#screenSheen)" />
+    </g>
+
+    <!-- 4. CLICK WHEEL -->
+    <!-- Wheel Outer Recess -->
+    <circle cx="512" cy="640" r="142" fill="#848EA2" stroke="#667084" stroke-width="2" />
+    <!-- Wheel Surface -->
+    <circle cx="512" cy="640" r="139" fill="url(#wheelPlatGrad)" />
+
+    <!-- Tactile Groove Rings -->
+    <circle cx="512" cy="640" r="128" fill="none" stroke="#C4CCD8" stroke-width="1" opacity="0.6" />
+    <circle cx="512" cy="640" r="108" fill="none" stroke="#C4CCD8" stroke-width="1" opacity="0.45" />
+    <circle cx="512" cy="640" r="88" fill="none" stroke="#C4CCD8" stroke-width="1" opacity="0.35" />
+
+    <!-- MENU Label (Top) -->
+    <text x="512" y="538" font-family="-apple-system, 'SF Pro Text', 'Helvetica Neue', sans-serif"
+          font-size="15" font-weight="700" fill="#283040" letter-spacing="2.2" text-anchor="middle">MENU</text>
+
+    <!-- Rewind Glyph (Left) -->
+    <g transform="translate(394, 632)" fill="#343C4E">
+      <polygon points="14,0 0,8 14,16" />
+      <polygon points="28,0 14,8 28,16" />
+    </g>
+
+    <!-- Fast Forward Glyph (Right) -->
+    <g transform="translate(602, 632)" fill="#343C4E">
+      <polygon points="0,0 14,8 0,16" />
+      <polygon points="14,0 28,8 14,16" />
+    </g>
+
+    <!-- Play/Pause Glyph (Bottom) -->
+    <g transform="translate(498, 738)" fill="#343C4E">
+      <polygon points="0,0 12,8 0,16" />
+      <rect x="18" y="0" width="4.5" height="16" rx="1" />
+      <rect x="25.5" y="0" width="4.5" height="16" rx="1" />
+    </g>
+
+    <!-- Center Select Button -->
+    <circle cx="512" cy="640" r="52" fill="url(#centerBtnGrad)" stroke="#A0ABC0" stroke-width="2" />
+    <!-- Center Button Top Specular Arc -->
+    <path d="M 480 616 A 44 44 0 0 1 544 616" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" opacity="0.85" />
+
+    <!-- 5. SPECULAR HIGHLIGHTS -->
+    <rect x="300" y="186" width="424" height="64" rx="32" fill="url(#topSpecular)" opacity="0.5" />
+    <rect x="295" y="226" width="3" height="572" rx="1.5" fill="#FFFFFF" opacity="0.45" />
+
+    <!-- 6. 30-PIN DOCK CONNECTOR AT BOTTOM -->
+    <rect x="474" y="826" width="76" height="7" rx="2.5" fill="#758196" stroke="#465062" stroke-width="1" />
+  </g>
+</svg>

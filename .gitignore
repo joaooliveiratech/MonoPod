@@ -1,0 +1,43 @@
+# Swift Package Manager & Xcode
+.build/
+DerivedData/
+*.xcodeproj
+*.xcworkspace
+xcuserdata/
+*.xcscmblueprint
+.swiftpm/
+Package.resolved
+
+# Application Bundles & Binaries
+*.app
+*.zip
+*.zip.sha256
+*.dSYM/
+*.dia
+*.swiftdoc
+*.swiftmodule
+*.crash
+
+# macOS System Files
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon?
+._*
+.Spotlight-V100
+.Trashes
+
+# Logs & Temporary Files
+*.log
+*.tmp
+*.bak
+*.orig
+*.mp4
+*.mov
+scratch/
+.env
+.env.*
+.clinerules
+.cursorrules
+.system_generated/
+.antigravity/
