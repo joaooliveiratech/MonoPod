@@ -48,6 +48,14 @@ public enum AudioTagUtils {
         findAtomRange(data: data, range: range, fourCCData: encodeFourCC(fourCC))
     }
 
+    public static func removeChildAtom(from container: Data, fourCC: String) -> Data {
+        var result = container
+        while let range = findChildAtomRange(data: result, fourCC: fourCC) {
+            result.removeSubrange(range)
+        }
+        return result
+    }
+
     public static func findAtomRange(data: Data, range: Range<Int>, fourCCData: Data) -> Range<Int>? {
         guard let atom = atomRange(in: data, within: range, matching: fourCCData) else { return nil }
         return (atom.lowerBound + 8)..<atom.upperBound

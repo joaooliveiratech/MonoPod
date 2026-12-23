@@ -9,14 +9,12 @@ struct MonoPodApp: App {
         WindowGroup {
             MainContentView(appState: appState)
         }
-        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 1140, height: 740)
         .windowToolbarStyle(.unified(showsTitle: false))
         .commands {
             CommandGroup(replacing: .appSettings) {
                 Button(appState.loc.tr(.menuSettings)) {
-                    withAnimation(.easeInOut(duration: 0.18)) {
-                        appState.selectedTab = .settings
-                    }
+                    appState.selectedTab = .settings
                 }
                 .keyboardShortcut(",", modifiers: .command)
             }
@@ -56,7 +54,7 @@ struct MonoPodApp: App {
                 .disabled(appState.detector.selectedDevice == nil)
 
                 Button(appState.loc.tr(.menuReverseSync)) {
-                    appState.isReverseSyncModalPresented = true
+                    appState.openReverseSyncModal(for: .allTracks(appState.allTracksList))
                 }
                 .keyboardShortcut("e", modifiers: [.command, .option])
                 .disabled(appState.detector.selectedDevice == nil)
@@ -115,51 +113,39 @@ struct MonoPodApp: App {
                 Divider()
 
                 Button(appState.loc.tr(.songs)) {
-                    withAnimation(.easeInOut(duration: 0.18)) {
-                        appState.clearFilters()
-                        appState.selectedTab = .allSongs
-                    }
+                    appState.clearFilters()
+                    appState.selectedTab = .allSongs
                 }
                 .keyboardShortcut("1", modifiers: [.command, .option])
 
                 Button(appState.loc.tr(.artists)) {
-                    withAnimation(.easeInOut(duration: 0.18)) {
-                        appState.clearFilters()
-                        appState.selectedTab = .artists
-                    }
+                    appState.clearFilters()
+                    appState.selectedTab = .artists
                 }
                 .keyboardShortcut("2", modifiers: [.command, .option])
 
                 Button(appState.loc.tr(.albums)) {
-                    withAnimation(.easeInOut(duration: 0.18)) {
-                        appState.clearFilters()
-                        appState.selectedTab = .albums
-                    }
+                    appState.clearFilters()
+                    appState.selectedTab = .albums
                 }
                 .keyboardShortcut("3", modifiers: [.command, .option])
 
                 Button(appState.loc.tr(.audiobooks)) {
-                    withAnimation(.easeInOut(duration: 0.18)) {
-                        appState.clearFilters()
-                        appState.selectedTab = .audiobooks
-                    }
+                    appState.clearFilters()
+                    appState.selectedTab = .audiobooks
                 }
                 .keyboardShortcut("4", modifiers: [.command, .option])
 
                 Button(appState.loc.tr(.podcasts)) {
-                    withAnimation(.easeInOut(duration: 0.18)) {
-                        appState.clearFilters()
-                        appState.selectedTab = .podcasts
-                    }
+                    appState.clearFilters()
+                    appState.selectedTab = .podcasts
                 }
                 .keyboardShortcut("5", modifiers: [.command, .option])
 
                 if let dev = appState.detector.selectedDevice, dev.hardwareProfile.supportsVideo {
                     Button(appState.loc.tr(.videos)) {
-                        withAnimation(.easeInOut(duration: 0.18)) {
-                            appState.clearFilters()
-                            appState.selectedTab = .videos
-                        }
+                        appState.clearFilters()
+                        appState.selectedTab = .videos
                     }
                     .keyboardShortcut("6", modifiers: [.command, .option])
                 }

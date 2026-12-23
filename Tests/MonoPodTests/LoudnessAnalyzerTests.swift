@@ -29,32 +29,30 @@ struct LoudnessAnalyzerTests {
         #expect(LoudnessAnalyzer.gainDB(forSoundCheck: 0) == nil)
     }
 
-    @Test("Normalizes loud signals towards reference level and calibrates DAC volumeAdjustment")
+    @Test("Normalizes loud and quiet signals towards Apple -16 LUFS reference with neutral volumeAdjustment")
     func testNormalizationGainAndVolumeAdjustment() {
-        // A track mastered at -10 LUFS (very loud) needs attenuation towards -18 LUFS (-8 dB)
+        // A track mastered at -10 LUFS (very loud) needs attenuation towards -16 LUFS (-6 dB)
         let loud = LoudnessAnalyzer.Measurement(integratedLUFS: -10.0, samplePeak: 1.0)
         let gain = LoudnessAnalyzer.normalizationGain(for: loud)
         #expect(gain < 0)
-        #expect(abs(gain - (-8.0)) < 0.01)
+        #expect(abs(gain - (-6.0)) < 0.01)
 
         let soundCheck = LoudnessAnalyzer.soundCheck(for: loud)
         #expect(soundCheck > 1000)
 
-        let volAdj = LoudnessAnalyzer.volumeAdjustment(for: loud)
-        #expect(volAdj < LoudnessAnalyzer.hardwareZeroMuteFloorAdjustment)
-        #expect(volAdj >= -255)
+        // Default DAC volumeAdjustment must remain neutral (0%) matching Apple iTunes/Music.app
+        #expect(LoudnessAnalyzer.defaultVolumeAdjustment == 0)
 
-        // Quiet track should never get a positive volumeAdjustment or < 1000 soundCheck boost
-        // that would prevent volume 0 from muting on the iPod Classic DAC.
-        let quiet = LoudnessAnalyzer.Measurement(integratedLUFS: -24.0, samplePeak: 0.25)
+        // Quiet track with headroom receives safe positive boost (< 1000 Sound Check) without clipping
+        let quiet = LoudnessAnalyzer.Measurement(integratedLUFS: -22.0, samplePeak: 0.25)
+        let quietGain = LoudnessAnalyzer.normalizationGain(for: quiet)
+        #expect(quietGain > 0)
         let quietSoundCheck = LoudnessAnalyzer.soundCheck(for: quiet)
-        let quietVolAdj = LoudnessAnalyzer.volumeAdjustment(for: quiet)
-        #expect(quietSoundCheck == 1000)
-        #expect(quietVolAdj <= LoudnessAnalyzer.hardwareZeroMuteFloorAdjustment)
+        #expect(quietSoundCheck < 1000)
 
-        // Hot master target conversion gain attenuates towards -16.5 LUFS
+        // Optional conversion gain attenuates hot masters towards -14 LUFS
         let convGain = LoudnessAnalyzer.targetConversionGainDB(for: loud)
-        #expect(convGain < -5.0)
+        #expect(convGain < -3.0)
     }
 
     @Test("Measures synthetic stereo sine buffer using Accelerate vDSP")

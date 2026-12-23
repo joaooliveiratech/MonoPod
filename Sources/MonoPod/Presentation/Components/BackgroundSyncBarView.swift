@@ -19,11 +19,12 @@ public struct BackgroundSyncBarView: View {
                             .fill(MonoPodTheme.accentColor.opacity(0.12))
                             .frame(width: 32, height: 32)
 
+                        let isAnimated = appState.isSyncing || appState.isImporting || appState.isSearchingArtwork || appState.isReverseSyncing
                         Image(systemName: "arrow.triangle.2.circlepath")
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundColor(MonoPodTheme.accentColor)
-                            .rotationEffect(.degrees(appState.isSyncing || appState.isImporting || appState.isSearchingArtwork ? 360 : 0))
-                            .animation(.linear(duration: 1.5).repeatForever(autoreverses: false), value: appState.isSyncing || appState.isImporting || appState.isSearchingArtwork)
+                            .rotationEffect(.degrees(isAnimated ? 360 : 0))
+                            .animation(.linear(duration: 1.5).repeatForever(autoreverses: false), value: isAnimated)
                     }
 
                     // Domain badge

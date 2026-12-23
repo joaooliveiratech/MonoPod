@@ -229,7 +229,7 @@ public enum AudioMetadataWriter {
         let delta = newMoovData.count - moovData.count
         var adjustedMoov = newMoovData
         if delta != 0 {
-            AudioTagUtils.adjustChunkOffsets(in: &adjustedMoov, delta: delta)
+            AudioTagUtils.adjustChunkOffsets(in: &adjustedMoov, delta: delta, affectingOffsetsFrom: moovRange.upperBound)
         }
 
         var newFileData = Data()

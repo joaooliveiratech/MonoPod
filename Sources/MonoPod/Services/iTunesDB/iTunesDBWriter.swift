@@ -1,5 +1,16 @@
 import Foundation
 
+public nonisolated enum iTunesDBWriteError: LocalizedError, Sendable {
+    case missingFirewireGUID
+
+    public var errorDescription: String? {
+        ServiceLocalization.text(
+            "Cannot sign iTunesDB: missing iPod FireWire GUID. Reconnect your iPod via USB and try again.",
+            "Não foi possível assinar o iTunesDB: FireWire GUID do iPod ausente. Reconecte o iPod via USB e tente novamente."
+        )
+    }
+}
+
 public nonisolated final class iTunesDBWriter: Sendable {
     public init() {}
 
@@ -15,7 +26,12 @@ public nonisolated final class iTunesDBWriter: Sendable {
         let name: String
     }
 
-    public func write(library: iPodLibrary, firewireID: Data? = nil) throws -> Data {
+    public func write(library: iPodLibrary, firewireID: Data? = nil, requireSignature: Bool = false) throws -> Data {
+        let hasValidFirewireID = (firewireID?.count ?? 0) >= 8
+        if requireSignature && !hasValidFirewireID {
+            throw iTunesDBWriteError.missingFirewireGUID
+        }
+
         let writer = BinaryWriter(capacity: 131072)
         let ref = library.referenceInfo ?? ITunesDBReferenceInfo()
         let id0x24 = ref.id0x24
@@ -38,7 +54,10 @@ public nonisolated final class iTunesDBWriter: Sendable {
         writer.writeUInt16(ref.unk0x22)
         writer.writeUInt64(id0x24)
         writer.writeUInt32(0)
-        writer.writeUInt16(library.hashingScheme != 0 ? library.hashingScheme : 1)
+        let effectiveHashingScheme: UInt16 = hasValidFirewireID
+            ? (library.hashingScheme != 0 ? library.hashingScheme : Hash58.hashingScheme)
+            : 0
+        writer.writeUInt16(effectiveHashingScheme)
         writer.padWithZeros(from: 0, toLength: mhbdHeaderSize)
 
         if ref.unk0x32.count == 20 {
@@ -65,7 +84,7 @@ public nonisolated final class iTunesDBWriter: Sendable {
         writer.patchLength(at: mhbdTotalLengthOffset, since: 0)
 
         var finalData = writer.data
-        if let firewireID, !firewireID.isEmpty {
+        if let firewireID, firewireID.count >= 8 {
             try Hash58.writeHash58(itdbData: &finalData, firewireID: firewireID)
         }
         return finalData

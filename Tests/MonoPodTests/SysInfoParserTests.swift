@@ -62,4 +62,51 @@ struct SysInfoParserTests {
         #expect(model == "iPod Classic (120GB)")
         #expect(gen == "6.5th Generation (Late 2008)")
     }
+
+    @Test("Resolve iPod model via serial number last-3-character suffix when ModelNumStr is missing")
+    func testResolveViaSerialSuffix() {
+        let content = """
+        pszSerialNumber: 8K9123459ZU
+        FirewireGuid: 0x000A270014B4B9A1
+        """
+        let result = SysInfoParser.parse(content: content)
+        #expect(result.modelNumStr == "MC297")
+        #expect(result.modelName == "iPod Classic (160GB)")
+        #expect(result.generation.contains("7th"))
+        #expect(result.detectionSource == "Serial Suffix")
+
+        let shuffleSerial = SysInfoParser.resolveModelFromSerialNumber("4H6123451ZH")
+        #expect(shuffleSerial?.modelNum == "MB225")
+        #expect(shuffleSerial?.modelName.contains("Shuffle") == true)
+    }
+
+    @Test("Resolve iPod model via USB Product ID fallback when SysInfo is empty")
+    func testResolveViaUSBProductID() {
+        var result = SysInfoResult.unknown
+        SysInfoParser.enrichResolution(&result, usbProductID: 0x1301)
+        #expect(result.modelName == "iPod Shuffle (2nd Gen)")
+        #expect(result.detectionSource == "USB PID 0x1301")
+
+        var classicResult = SysInfoResult.unknown
+        SysInfoParser.enrichResolution(&classicResult, usbProductID: 0x1261)
+        #expect(classicResult.modelName == "iPod Classic")
+        #expect(classicResult.detectionSource == "USB PID 0x1261")
+    }
+
+    @Test("Merge SysInfoExtended plist fields including ModelNumStr and SerialNumber")
+    func testMergeExtendedPlist() throws {
+        let plistDict: [String: Any] = [
+            "FireWireGUID": "000A2700147FDCA9",
+            "SerialNumber": "8K9123452C7",
+            "VisibleBuildID": "2.0.1"
+        ]
+        let plistData = try PropertyListSerialization.data(fromPropertyList: plistDict, format: .xml, options: 0)
+        var result = SysInfoResult.unknown
+        SysInfoParser.mergeExtended(plistData: plistData, into: &result)
+        #expect(result.firewireGUID.count == 8)
+        #expect(result.serialNumber == "8K9123452C7")
+        #expect(result.modelNumStr == "MB565")
+        #expect(result.modelName == "iPod Classic (120GB)")
+        #expect(result.buildID == "2.0.1")
+    }
 }

@@ -191,18 +191,7 @@ public struct AudioPreviewPlayerBar: View {
                         .buttonStyle(.plain)
                         .help(appState.loc.tr(.lyrics))
 
-                        // Speaker badge
-                        HStack(spacing: 4) {
-                            Image(systemName: "hifispeaker.fill")
-                                .font(.system(size: 11))
-                            Text(appState.loc.language == .portuguese ? "Mac" : "Mac")
-                                .font(.system(size: 10, weight: .semibold, design: .rounded))
-                        }
-                        .foregroundColor(.secondary)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .background(Color.primary.opacity(0.05))
-                        .clipShape(Capsule())
+                        MonoPodBadge("Mac", systemImage: "hifispeaker.fill", tint: .secondary)
                         .help(appState.loc.tr(.playingViaMacSpeakers))
 
                         // Volume Control

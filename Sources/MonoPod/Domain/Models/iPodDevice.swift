@@ -14,6 +14,8 @@ public struct iPodDevice: Identifiable, Sendable, Hashable {
     public var totalSpaceBytes: Int64
     public var freeSpaceBytes: Int64
     public var hashingScheme: UInt16
+    public var usbProductID: Int?
+    public var detectionSource: String
     public var library: iPodLibrary?
 
     public init(
@@ -30,6 +32,8 @@ public struct iPodDevice: Identifiable, Sendable, Hashable {
         totalSpaceBytes: Int64 = 0,
         freeSpaceBytes: Int64 = 0,
         hashingScheme: UInt16 = 1,
+        usbProductID: Int? = nil,
+        detectionSource: String = "",
         library: iPodLibrary? = nil
     ) {
         self.id = id
@@ -45,6 +49,8 @@ public struct iPodDevice: Identifiable, Sendable, Hashable {
         self.totalSpaceBytes = totalSpaceBytes
         self.freeSpaceBytes = freeSpaceBytes
         self.hashingScheme = hashingScheme
+        self.usbProductID = usbProductID
+        self.detectionSource = detectionSource
         self.library = library
     }
 

@@ -8,6 +8,8 @@ public struct TrackCardView: View {
     public var onEdit: (() -> Void)?
     public var onDelete: (() -> Void)?
     public var isSelected: Bool
+    public var isCurrentTrack: Bool
+    public var isPlaying: Bool
     public var onSelect: (() -> Void)?
     public var onPlay: (() -> Void)?
 
@@ -16,6 +18,8 @@ public struct TrackCardView: View {
         mountPath: URL? = nil,
         artworkCache: ArtworkCache,
         isSelected: Bool = false,
+        isCurrentTrack: Bool = false,
+        isPlaying: Bool = false,
         onSelect: (() -> Void)? = nil,
         onEdit: (() -> Void)? = nil,
         onDelete: (() -> Void)? = nil,
@@ -25,6 +29,8 @@ public struct TrackCardView: View {
         self.mountPath = mountPath
         self.artworkCache = artworkCache
         self.isSelected = isSelected
+        self.isCurrentTrack = isCurrentTrack
+        self.isPlaying = isPlaying
         self.onSelect = onSelect
         self.onEdit = onEdit
         self.onDelete = onDelete
@@ -32,12 +38,11 @@ public struct TrackCardView: View {
     }
 
     @State private var isHovered: Bool = false
-    @ObservedObject private var player = AudioPlayerService.shared
 
     public var body: some View {
         let artwork = artworkCache.artwork(for: track)
-        let isCurrent = player.currentTrack?.id == track.id
-        let isPlaying = isCurrent && player.isPlaying
+        let isCurrent = isCurrentTrack
+        let isPlaying = isCurrentTrack && self.isPlaying
 
         VStack(alignment: .leading, spacing: 8) {
             ZStack {
@@ -72,39 +77,33 @@ public struct TrackCardView: View {
                     Button {
                         onPlay?()
                     } label: {
-                        ZStack {
-                            Circle()
-                                .fill(.ultraThinMaterial)
-                                .frame(width: 44, height: 44)
-                                .shadow(color: Color.black.opacity(0.2), radius: 6, x: 0, y: 2)
-
-                            Image(systemName: isPlaying ? "pause.fill" : "play.fill")
-                                .font(.system(size: 18, weight: .bold))
-                                .foregroundColor(MonoPodTheme.accentColor)
-                                .offset(x: isPlaying ? 0 : 1)
-                        }
+                        Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundStyle(MonoPodTheme.accentColor)
+                            .offset(x: isPlaying ? 0 : 1)
+                            .frame(width: 44, height: 44)
+                            .glassEffect(.regular.interactive(), in: Circle())
                     }
                     .buttonStyle(.plain)
-                    .transition(.opacity)
+                    .transition(.opacity.combined(with: .scale(scale: 0.9)))
                 }
             }
             .shadow(color: Color.black.opacity(0.08), radius: 8, x: 0, y: 4)
-            .scaleEffect(1.0)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(track.title)
                     .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
-                    .foregroundColor(isSelected ? MonoPodTheme.accentColor : .primary)
+                    .foregroundStyle(isSelected ? MonoPodTheme.accentColor : Color.primary)
                     .lineLimit(1)
 
                 Text(track.artist)
                     .font(.system(size: 12))
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
                     .lineLimit(1)
 
                 Text("\(track.fileFormat.uppercased()) • \(track.formattedDuration)")
                     .font(.system(size: 11).monospacedDigit())
-                    .foregroundColor(.secondary.opacity(0.8))
+                    .foregroundStyle(.secondary.opacity(0.8))
             }
             .padding(.horizontal, 4)
             .padding(.top, 4)
@@ -112,12 +111,14 @@ public struct TrackCardView: View {
         .padding(6)
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(isSelected ? MonoPodTheme.accentColor.opacity(0.12) : Color.clear)
+                .fill(isSelected ? MonoPodTheme.accentColor.opacity(0.12) : (isHovered ? Color.primary.opacity(0.04) : Color.clear))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .stroke(isSelected ? MonoPodTheme.accentColor : Color.clear, lineWidth: 1.5)
         )
+        .onHover { isHovered = $0 }
+        .animation(MonoPodTheme.Motion.quick, value: isHovered)
         .contentShape(Rectangle())
         .onTapGesture(count: 2) {
             if let onPlay {

@@ -85,7 +85,7 @@ struct PodcastFeedTests {
         let url1 = "https://podcasts.apple.com/us/podcast/huberman-lab/id1545953110"
         let url2 = "https://podcasts.apple.com/br/podcast/flow-podcast/id1450700000?l=en"
         
-        let mirror = Mirror(reflecting: service)
+        _ = service
         // Direct test of extraction logic
         let pattern = #"(?:id[=/]?|id)(\d+)"#
         let regex = try NSRegularExpression(pattern: pattern, options: .caseInsensitive)

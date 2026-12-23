@@ -10,6 +10,8 @@ public struct TrackRowView: View {
     public var onDelete: (() -> Void)?
     public var onRemoveFromPlaylist: (() -> Void)?
     public var isSelected: Bool
+    public var isCurrentTrack: Bool
+    public var isPlaying: Bool
     public var onSelect: (() -> Void)?
     public var onPlay: (() -> Void)?
 
@@ -19,6 +21,8 @@ public struct TrackRowView: View {
         mountPath: URL? = nil,
         artworkCache: ArtworkCache,
         isSelected: Bool = false,
+        isCurrentTrack: Bool = false,
+        isPlaying: Bool = false,
         onSelect: (() -> Void)? = nil,
         onEdit: (() -> Void)? = nil,
         onDelete: (() -> Void)? = nil,
@@ -30,6 +34,8 @@ public struct TrackRowView: View {
         self.mountPath = mountPath
         self.artworkCache = artworkCache
         self.isSelected = isSelected
+        self.isCurrentTrack = isCurrentTrack
+        self.isPlaying = isPlaying
         self.onSelect = onSelect
         self.onEdit = onEdit
         self.onDelete = onDelete
@@ -39,12 +45,11 @@ public struct TrackRowView: View {
 
     @State private var isPencilHovered: Bool = false
     @State private var isRowHovered: Bool = false
-    @ObservedObject private var player = AudioPlayerService.shared
 
     public var body: some View {
         let artwork = artworkCache.artwork(for: track)
-        let isCurrent = player.currentTrack?.id == track.id
-        let isPlaying = isCurrent && player.isPlaying
+        let isCurrent = isCurrentTrack
+        let isPlaying = isCurrentTrack && self.isPlaying
 
         HStack(spacing: 12) {
             HStack(spacing: 12) {
@@ -75,43 +80,31 @@ public struct TrackRowView: View {
                 }
                 .frame(width: 32, alignment: .trailing)
 
-                Group {
-                    if let artwork {
-                        Image(nsImage: artwork)
-                            .resizable()
-                            .aspectRatio(contentMode: .fill)
-                            .frame(width: 40, height: 40)
-                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    } else {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(MonoPodTheme.accentColor.opacity(0.1))
-                                .frame(width: 40, height: 40)
-
-                            Image(systemName: "music.note")
-                                .font(.system(size: 16))
-                                .foregroundColor(MonoPodTheme.accentColor)
-                        }
-                    }
-                }
+                MonoPodArtworkThumbnail(
+                    image: artwork,
+                    fallbackSymbol: "music.note",
+                    size: 40,
+                    cornerRadius: MonoPodTheme.badgeRadius,
+                    tint: MonoPodTheme.accentColor
+                )
                 .shadow(color: Color.black.opacity(0.05), radius: 2, x: 0, y: 1)
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text(track.title)
                         .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
-                        .foregroundColor(isSelected ? MonoPodTheme.accentColor : .primary)
+                        .foregroundStyle(isCurrent ? MonoPodTheme.accentColor : Color.primary)
                         .lineLimit(1)
 
                     Text(track.artist)
                         .font(.system(size: 12))
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 Text(track.album)
                     .font(.system(size: 12))
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .frame(width: 180, alignment: .leading)
 
@@ -119,38 +112,25 @@ public struct TrackRowView: View {
                     if track.hasLyrics {
                         Image(systemName: "quote.bubble.fill")
                             .font(.system(size: 10))
-                            .foregroundColor(MonoPodTheme.accentColor.opacity(0.85))
+                            .foregroundStyle(MonoPodTheme.accentColor.opacity(0.85))
                             .help(LocalizationManager.shared.tr(.lyrics))
                     }
 
-                    if track.fileFormat.lowercased() == "alac" {
-                        Text("ALAC")
-                            .font(.system(size: 9, weight: .bold, design: .rounded))
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 2)
-                            .background(Color.green.opacity(0.15))
-                            .foregroundColor(.green)
-                            .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-                    } else {
-                        Text(track.fileFormat.uppercased())
-                            .font(.system(size: 9, weight: .bold, design: .rounded))
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 2)
-                            .background(Color.secondary.opacity(0.12))
-                            .foregroundColor(.secondary)
-                            .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-                    }
+                    MonoPodBadge(
+                        track.fileFormat.lowercased() == "alac" ? "ALAC" : track.fileFormat.uppercased(),
+                        tint: track.fileFormat.lowercased() == "alac" ? Color(nsColor: .systemGreen) : .secondary
+                    )
 
                     Text(track.formattedBitrate)
                         .font(.system(size: 11, design: .monospaced))
-                        .foregroundColor(.secondary.opacity(0.85))
+                        .foregroundStyle(.secondary.opacity(0.85))
                         .frame(width: 68, alignment: .trailing)
                 }
                 .frame(width: 130, alignment: .trailing)
 
                 Text(track.formattedDuration)
                     .font(.system(size: 12).monospacedDigit())
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
                     .frame(width: 64, alignment: .trailing)
             }
 
@@ -177,12 +157,19 @@ public struct TrackRowView: View {
         .padding(.horizontal, 10)
         .background(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(isSelected ? MonoPodTheme.accentColor.opacity(0.16) : (isRowHovered ? Color.primary.opacity(0.04) : Color.clear))
+                .fill(isSelected ? MonoPodTheme.accentColor.opacity(0.11) : (isRowHovered ? Color.primary.opacity(0.045) : Color.clear))
         )
-        .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(isSelected ? MonoPodTheme.accentColor.opacity(0.3) : Color.clear, lineWidth: 1)
-        )
+        .overlay(alignment: .leading) {
+            if isSelected {
+                Capsule(style: .continuous)
+                    .fill(MonoPodTheme.accentColor)
+                    .frame(width: 3, height: 22)
+                    .padding(.leading, 2)
+            }
+        }
+        .onHover { isRowHovered = $0 }
+        .animation(MonoPodTheme.Motion.quick, value: isRowHovered)
+        .animation(MonoPodTheme.Motion.quick, value: isSelected)
         .contentShape(Rectangle())
         .onTapGesture(count: 2) {
             if let onPlay {

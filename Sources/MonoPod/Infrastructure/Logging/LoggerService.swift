@@ -1,20 +1,13 @@
 import Foundation
 import AppKit
 
-public final class LoggerService: @unchecked Sendable {
+public final class LoggerService: Sendable {
     public static let shared = LoggerService()
 
     private let fileQueue = DispatchQueue(label: "com.monopod.logger", qos: .utility)
     private let logDirectory: URL
     public let logFileURL: URL
-    private let maxLogSizeBytes: Int = 5 * 1024 * 1024 // 5 MB
-
-    private let dateFormatter: DateFormatter = {
-        let df = DateFormatter()
-        df.dateFormat = "yyyy-MM-dd HH:mm:ss.SSS"
-        df.locale = Locale(identifier: "en_US_POSIX")
-        return df
-    }()
+    private let maxLogSizeBytes = 5 * 1024 * 1024
 
     private init() {
         let home = FileManager.default.homeDirectoryForCurrentUser
@@ -22,7 +15,7 @@ public final class LoggerService: @unchecked Sendable {
         self.logFileURL = logDirectory.appendingPathComponent("monopod.log")
 
         try? FileManager.default.createDirectory(at: logDirectory, withIntermediateDirectories: true)
-        log(level: "INFO", category: "Startup", message: "MonoPod v\(MonoPodVersion.appVersion) iniciado.")
+        log(level: "INFO", category: "Startup", message: "MonoPod v\(MonoPodVersion.appVersion) started.")
     }
 
     public func info(_ message: String, category: String = "App") {
@@ -44,37 +37,39 @@ public final class LoggerService: @unchecked Sendable {
     }
 
     private func log(level: String, category: String, message: String) {
-        let timestamp = dateFormatter.string(from: Date())
+        let timestamp = Date.now.formatted(
+            .iso8601
+                .year().month().day()
+                .dateSeparator(.dash)
+                .dateTimeSeparator(.space)
+                .time(includingFractionalSeconds: true)
+                .timeSeparator(.colon)
+        )
         let line = "\(timestamp) [\(level)] [\(category)] \(message)\n"
+        let logURL = self.logFileURL
+        let logDir = self.logDirectory
+        let maxSize = self.maxLogSizeBytes
 
-        fileQueue.async { [weak self] in
-            guard let self else { return }
-            self.rotateIfNeeded()
+        fileQueue.async {
+            if let attrs = try? FileManager.default.attributesOfItem(atPath: logURL.path),
+               let size = attrs[.size] as? Int,
+               size > maxSize {
+                let oldURL = logDir.appendingPathComponent("monopod.old.log")
+                try? FileManager.default.removeItem(at: oldURL)
+                try? FileManager.default.moveItem(at: logURL, to: oldURL)
+            }
 
-            if let data = line.data(using: .utf8) {
-                if FileManager.default.fileExists(atPath: self.logFileURL.path) {
-                    if let handle = try? FileHandle(forWritingTo: self.logFileURL) {
-                        defer { try? handle.close() }
-                        _ = try? handle.seekToEnd()
-                        try? handle.write(contentsOf: data)
-                    }
-                } else {
-                    try? data.write(to: self.logFileURL, options: .atomic)
+            guard let data = line.data(using: .utf8) else { return }
+            if FileManager.default.fileExists(atPath: logURL.path) {
+                if let handle = try? FileHandle(forWritingTo: logURL) {
+                    defer { try? handle.close() }
+                    _ = try? handle.seekToEnd()
+                    try? handle.write(contentsOf: data)
                 }
+            } else {
+                try? data.write(to: logURL, options: .atomic)
             }
         }
-    }
-
-    private func rotateIfNeeded() {
-        guard let attrs = try? FileManager.default.attributesOfItem(atPath: logFileURL.path),
-              let size = attrs[.size] as? Int,
-              size > maxLogSizeBytes else {
-            return
-        }
-
-        let oldURL = logDirectory.appendingPathComponent("monopod.old.log")
-        try? FileManager.default.removeItem(at: oldURL)
-        try? FileManager.default.moveItem(at: logFileURL, to: oldURL)
     }
 
     public func openLogsFolder() {

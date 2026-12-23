@@ -66,12 +66,15 @@ struct AudioConverterTests {
             fileFormat: "alac"
         )
         #expect(AudioConverterService.needsConversion(track: standardALACTrack, for: classic) == false)
+        #expect(AudioConverterService.isAlreadyMatchingProfile(track: standardALACTrack, targetProfile: .alac16_441, for: classic) == true)
+        #expect(AudioConverterService.isAlreadyMatchingProfile(track: standardALACTrack, targetProfile: .aac256, for: classic) == false)
+        #expect(AudioConverterService.isAlreadyMatchingProfile(track: hiRes24Track, targetProfile: .alac16_441, for: classic) == false)
     }
 
-    @Test("Track in library needs conversion when ALAC is on iPod Shuffle")
+    @Test("Track in library needs conversion when ALAC is on Shuffle 1G/2G, while AAC m4a does not")
     func testALACShuffleNeedsConversion() {
         let dummyMount = URL(fileURLWithPath: "/Volumes/SHUFFLE")
-        let shuffle = iPodDevice(name: "My Shuffle", mountPath: dummyMount, modelNumber: "MC584")
+        let shuffle2 = iPodDevice(name: "My Shuffle 2G", mountPath: dummyMount, modelNumber: "MA564")
 
         let alacTrack = iPodTrack(
             id: 20,
@@ -79,7 +82,7 @@ struct AudioConverterTests {
             sampleRate: 44100,
             fileFormat: "alac"
         )
-        #expect(AudioConverterService.needsConversion(track: alacTrack, for: shuffle) == true)
+        #expect(AudioConverterService.needsConversion(track: alacTrack, for: shuffle2) == true)
 
         let aacTrack = iPodTrack(
             id: 21,
@@ -87,7 +90,21 @@ struct AudioConverterTests {
             sampleRate: 44100,
             fileFormat: "m4a"
         )
-        #expect(AudioConverterService.needsConversion(track: aacTrack, for: shuffle) == false)
+        #expect(AudioConverterService.needsConversion(track: aacTrack, for: shuffle2) == false)
+
+        // Metadata check: AAC .m4a on Shuffle 2G must NOT be wrongly flagged as ALAC
+        let aacMeta = ExtractedMetadata(bitrate: 256, sampleRate: 44100, bitDepth: 16, fileFormat: "m4a")
+        #expect(AudioConverterService.needsConversion(metadata: aacMeta, fileExtension: "m4a", for: shuffle2) == false)
+
+        // iPod 1G/2G lacks AAC support: .m4a MUST be flagged for conversion to MP3
+        let legacy1G = iPodDevice(name: "iPod 1G", mountPath: dummyMount, modelNumber: "M8541")
+        #expect(AudioConverterService.needsConversion(metadata: aacMeta, fileExtension: "m4a", for: legacy1G) == true)
+        #expect(AudioConverterService.needsConversion(track: aacTrack, for: legacy1G) == true)
+
+        // 24-bit file even with low bitrate MUST be flagged for conversion on 16-bit iPods
+        let quiet24BitMeta = ExtractedMetadata(bitrate: 900, sampleRate: 44100, bitDepth: 24, fileFormat: "alac")
+        let classic = iPodDevice(name: "Classic", mountPath: dummyMount, modelNumber: "MC297")
+        #expect(AudioConverterService.needsConversion(metadata: quiet24BitMeta, fileExtension: "m4a", for: classic) == true)
     }
 
     @Test("Converts audio to ALAC and AAC via AudioConverterService")
@@ -150,7 +167,7 @@ struct AudioConverterTests {
         let alacSize = (try? FileManager.default.attributesOfItem(atPath: alacOutput.path)[.size] as? Int64) ?? 0
         #expect(alacSize > 1000)
 
-        // Test AAC conversion
+        // Test AAC conversion (AudioToolbox aac_at or CoreAudio afconvert)
         let aacOutput = try await AudioConverterService.convert(inputURL: inputURL, targetProfile: .aac256)
         defer { try? FileManager.default.removeItem(at: aacOutput) }
 
@@ -158,5 +175,16 @@ struct AudioConverterTests {
         #expect(aacOutput.pathExtension == "m4a")
         let aacSize = (try? FileManager.default.attributesOfItem(atPath: aacOutput.path)[.size] as? Int64) ?? 0
         #expect(aacSize > 500)
+
+        // Test MP3 conversion (LAME ID3v2.3) when FFmpeg is available
+        if AudioConverterService.engineCapabilities.hasFFmpeg {
+            let mp3Output = try await AudioConverterService.convert(inputURL: inputURL, targetProfile: .mp3_320)
+            defer { try? FileManager.default.removeItem(at: mp3Output) }
+
+            #expect(FileManager.default.fileExists(atPath: mp3Output.path))
+            #expect(mp3Output.pathExtension == "mp3")
+            let mp3Size = (try? FileManager.default.attributesOfItem(atPath: mp3Output.path)[.size] as? Int64) ?? 0
+            #expect(mp3Size > 500)
+        }
     }
 }

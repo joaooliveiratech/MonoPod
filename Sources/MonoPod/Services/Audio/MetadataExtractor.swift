@@ -9,6 +9,11 @@ public struct ExtractedMetadata: Sendable {
     public var albumArtist: String
     public var genre: String
     public var composer: String
+    public var comment: String
+    public var description: String
+    public var grouping: String
+    public var bpm: Int
+    public var isCompilation: Bool
     public var year: Int
     public var trackNumber: Int
     public var totalTracks: Int
@@ -16,6 +21,7 @@ public struct ExtractedMetadata: Sendable {
     public var totalDiscs: Int
     public var bitrate: Int
     public var sampleRate: Int
+    public var bitDepth: Int
     public var durationMs: Int
     public var fileSize: UInt32
     public var artworkData: Data?
@@ -39,6 +45,11 @@ public struct ExtractedMetadata: Sendable {
         albumArtist: String = "",
         genre: String = "",
         composer: String = "",
+        comment: String = "",
+        description: String = "",
+        grouping: String = "",
+        bpm: Int = 0,
+        isCompilation: Bool = false,
         year: Int = 0,
         trackNumber: Int = 0,
         totalTracks: Int = 0,
@@ -46,6 +57,7 @@ public struct ExtractedMetadata: Sendable {
         totalDiscs: Int = 1,
         bitrate: Int = 256,
         sampleRate: Int = 44100,
+        bitDepth: Int = 16,
         durationMs: Int = 0,
         fileSize: UInt32 = 0,
         artworkData: Data? = nil,
@@ -63,6 +75,11 @@ public struct ExtractedMetadata: Sendable {
         self.albumArtist = albumArtist
         self.genre = genre
         self.composer = composer
+        self.comment = comment
+        self.description = description
+        self.grouping = grouping
+        self.bpm = bpm
+        self.isCompilation = isCompilation
         self.year = year
         self.trackNumber = trackNumber
         self.totalTracks = totalTracks
@@ -70,6 +87,7 @@ public struct ExtractedMetadata: Sendable {
         self.totalDiscs = totalDiscs
         self.bitrate = bitrate
         self.sampleRate = sampleRate
+        self.bitDepth = bitDepth
         self.durationMs = durationMs
         self.fileSize = fileSize
         self.artworkData = artworkData
@@ -108,8 +126,26 @@ public enum MetadataExtractor {
                 for desc in formatDescriptions {
                     if let basic = CMAudioFormatDescriptionGetStreamBasicDescription(desc) {
                         meta.sampleRate = Int(basic.pointee.mSampleRate)
-                        if basic.pointee.mFormatID == kAudioFormatAppleLossless {
+                        let formatID = basic.pointee.mFormatID
+                        if formatID == kAudioFormatAppleLossless {
                             meta.fileFormat = "alac"
+                            switch basic.pointee.mFormatFlags {
+                            case kAppleLosslessFormatFlag_16BitSourceData: meta.bitDepth = 16
+                            case kAppleLosslessFormatFlag_20BitSourceData: meta.bitDepth = 20
+                            case kAppleLosslessFormatFlag_24BitSourceData: meta.bitDepth = 24
+                            case kAppleLosslessFormatFlag_32BitSourceData: meta.bitDepth = 32
+                            default: break
+                            }
+                        } else if formatID == kAudioFormatFLAC {
+                            switch basic.pointee.mFormatFlags {
+                            case 1: meta.bitDepth = 16
+                            case 2: meta.bitDepth = 20
+                            case 3: meta.bitDepth = 24
+                            case 4: meta.bitDepth = 32
+                            default: break
+                            }
+                        } else if basic.pointee.mBitsPerChannel > 0 {
+                            meta.bitDepth = Int(basic.pointee.mBitsPerChannel)
                         }
                     }
                 }
@@ -167,11 +203,11 @@ public enum MetadataExtractor {
                 meta.composer = value as? String ?? meta.composer
             case "tracknumber", "track", "trck", "trkn":
                 if let trackStr = value as? String {
-                    let parts = trackStr.split(separator: "/")
-                    if let num = Int(parts[0]) {
+                    let parts = trackStr.split(separator: "/", omittingEmptySubsequences: false)
+                    if let first = parts.first, let num = Int(first.trimmingCharacters(in: .whitespaces)) {
                         meta.trackNumber = num
                     }
-                    if parts.count > 1, let tot = Int(parts[1]) {
+                    if parts.count > 1, let tot = Int(parts[1].trimmingCharacters(in: .whitespaces)) {
                         meta.totalTracks = tot
                     }
                 } else if let num = value as? NSNumber {
@@ -185,11 +221,11 @@ public enum MetadataExtractor {
                 }
             case "discnumber", "disc", "tpos", "disk":
                 if let discStr = value as? String {
-                    let parts = discStr.split(separator: "/")
-                    if let num = Int(parts[0]) {
+                    let parts = discStr.split(separator: "/", omittingEmptySubsequences: false)
+                    if let first = parts.first, let num = Int(first.trimmingCharacters(in: .whitespaces)) {
                         meta.discNumber = num
                     }
-                    if parts.count > 1, let tot = Int(parts[1]) {
+                    if parts.count > 1, let tot = Int(parts[1].trimmingCharacters(in: .whitespaces)) {
                         meta.totalDiscs = tot
                     }
                 } else if let num = value as? NSNumber {
@@ -215,6 +251,30 @@ public enum MetadataExtractor {
                     meta.lyrics = str
                 } else if let dict = value as? [String: Any], let str = dict["text"] as? String, !str.isEmpty {
                     meta.lyrics = str
+                }
+            case "comment", "comm", "©cmt":
+                if let str = value as? String, !str.isEmpty {
+                    meta.comment = HTMLTextCleaner.clean(str)
+                }
+            case "description", "desc", "ldes":
+                if let str = value as? String, !str.isEmpty {
+                    meta.description = HTMLTextCleaner.clean(str)
+                }
+            case "grouping", "tit1", "©grp":
+                if let str = value as? String, !str.isEmpty {
+                    meta.grouping = str
+                }
+            case "bpm", "tbpm", "tmpo":
+                if let num = value as? NSNumber {
+                    meta.bpm = num.intValue
+                } else if let str = value as? String, let val = Int(str) {
+                    meta.bpm = val
+                }
+            case "compilation", "tcmp", "cpil":
+                if let num = value as? NSNumber {
+                    meta.isCompilation = num.boolValue
+                } else if let str = value as? String {
+                    meta.isCompilation = (str == "1" || str.lowercased() == "true")
                 }
             default:
                 if key.lowercased().contains("itunsmpb") || (item.identifier?.rawValue.lowercased().contains("itunsmpb") == true) {
@@ -245,10 +305,13 @@ public enum MetadataExtractor {
             }
         }
 
-        // Fallback for lyrics if not picked up by common keys
+        // Direct binary fallback for lyrics without re-creating AVURLAsset
         if meta.lyrics == nil {
-            if let lyrics = await LyricsService.readLyrics(from: url) {
-                meta.lyrics = lyrics
+            if ext == "mp3", let lyr = LyricsService.readID3Lyrics(from: url)?.trimmingCharacters(in: .whitespacesAndNewlines), !lyr.isEmpty {
+                meta.lyrics = lyr
+            } else if ["m4a", "alac", "aac", "mp4", "m4b"].contains(ext),
+                      let lyr = LyricsService.readMP4Lyrics(from: url)?.trimmingCharacters(in: .whitespacesAndNewlines), !lyr.isEmpty {
+                meta.lyrics = lyr
             }
         }
 
@@ -269,77 +332,7 @@ public enum MetadataExtractor {
     }
 
     public static func extractArtworkDirect(from url: URL) -> Data? {
-        guard let fileData = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
-        let ext = url.pathExtension.lowercased()
-        if ext == "mp3" {
-            return extractID3Artwork(from: fileData)
-        } else if ext == "m4a" || ext == "alac" || ext == "aac" || ext == "mp4" || ext == "m4v" || ext == "mov" || ext == "m4b" {
-            return extractMP4Artwork(from: fileData)
-        }
-        return nil
-    }
-
-    private static func extractID3Artwork(from fileData: Data) -> Data? {
-        guard fileData.count >= 10,
-              fileData[0] == 0x49, fileData[1] == 0x44, fileData[2] == 0x33 else { return nil }
-
-        let majorVersion = fileData[3]
-        let rawTagSize = AudioTagUtils.synchsafeToInt(fileData[6], fileData[7], fileData[8], fileData[9])
-        let existingTagSize = min(fileData.count, 10 + Int(rawTagSize))
-
-        var offset = 10
-        while offset + 10 <= existingTagSize {
-            if fileData[offset] == 0 { break }
-            let frameID = String(decoding: fileData[offset..<(offset + 4)], as: UTF8.self)
-            let rawSize: UInt32
-            if majorVersion == 4 {
-                rawSize = AudioTagUtils.synchsafeToInt(fileData[offset + 4], fileData[offset + 5], fileData[offset + 6], fileData[offset + 7])
-            } else {
-                rawSize = fileData.withUnsafeBytes { ptr in
-                    ptr.loadUnaligned(fromByteOffset: offset + 4, as: UInt32.self).bigEndian
-                }
-            }
-            let frameSize = Int(rawSize)
-            let fullFrameSize = 10 + frameSize
-            guard offset + fullFrameSize <= existingTagSize else { break }
-
-            if frameID == "APIC" {
-                let payload = fileData.subdata(in: (offset + 10)..<(offset + fullFrameSize))
-                if payload.count > 4 {
-                    var pOffset = 1 // skip encoding
-                    while pOffset < payload.count && payload[pOffset] != 0 {
-                        pOffset += 1
-                    }
-                    pOffset += 1 // skip null
-                    if pOffset < payload.count { pOffset += 1 } // skip picture type
-                    while pOffset < payload.count && payload[pOffset] != 0 {
-                        pOffset += 1
-                    }
-                    pOffset += 1 // skip null
-                    if pOffset < payload.count {
-                        return payload.subdata(in: pOffset..<payload.count)
-                    }
-                }
-            }
-            offset += fullFrameSize
-        }
-        return nil
-    }
-
-    private static func extractMP4Artwork(from fileData: Data) -> Data? {
-        guard let covrRange = fileData.range(of: Data("covr".utf8)) else { return nil }
-        let covrStart = covrRange.startIndex
-        guard covrStart + 8 <= fileData.count else { return nil }
-        let searchEnd = min(fileData.count, covrStart + 16384)
-        let sub = fileData.subdata(in: covrStart..<searchEnd)
-        guard let dataRange = sub.range(of: Data("data".utf8)) else { return nil }
-        let dataAtomStart = covrStart + dataRange.startIndex - 4
-        guard dataAtomStart + 16 <= fileData.count else { return nil }
-        let dataAtomSize = Int(fileData.withUnsafeBytes { ptr in
-            ptr.loadUnaligned(fromByteOffset: dataAtomStart, as: UInt32.self).bigEndian
-        })
-        guard dataAtomSize > 16, dataAtomStart + dataAtomSize <= fileData.count else { return nil }
-        return fileData.subdata(in: (dataAtomStart + 16)..<(dataAtomStart + dataAtomSize))
+        AudioTagUtils.embeddedArtwork(in: url)
     }
 
     public struct GaplessInfo: Sendable {

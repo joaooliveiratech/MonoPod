@@ -265,8 +265,10 @@ public final class AudioPlayerService: ObservableObject {
         if let current = currentTrack, current.rememberPlaybackPosition {
             onBookmarkUpdated?(current.id, 0)
         }
-        if queueIndex + 1 < queue.count {
-            nextTrack()
+        let nextIdx = queueIndex + 1
+        if nextIdx < queue.count {
+            // Avoid calling saveCurrentBookmark() via nextTrack() since the finished track's bookmark was just reset to 0.
+            play(track: queue[nextIdx], inQueue: queue, mountPath: currentMountPath)
         } else {
             seek(to: 0.0)
             pause()

@@ -29,7 +29,10 @@ public enum SubtitleService {
             return []
         }
 
-        let srtFiles = contents.filter { $0.pathExtension.lowercased() == "srt" }
+        let srtFiles = contents.filter {
+            let ext = $0.pathExtension.lowercased()
+            return ext == "srt" || ext == "vtt"
+        }
 
         // Sort by match relevance: exact match first, language variants next
         return srtFiles.filter { srtURL in
@@ -65,11 +68,16 @@ public enum SubtitleService {
 
     /// Parses SRT text content
     public static func parseSRTString(_ rawText: String) -> [SubtitleCue] {
-        // Clean BOM and standardize line endings
         var cleaned = rawText.replacingOccurrences(of: "\u{FEFF}", with: "")
         cleaned = cleaned.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+        if cleaned.hasPrefix("WEBVTT") {
+            if let firstBlank = cleaned.range(of: "\n\n") {
+                cleaned = String(cleaned[firstBlank.upperBound...])
+            }
+        }
 
-        let blocks = cleaned.components(separatedBy: "\n\n")
+        let normalized = cleaned.replacingOccurrences(of: #"\n[ \t]*\n+"#, with: "\n\n", options: .regularExpression)
+        let blocks = normalized.components(separatedBy: "\n\n")
         var cues: [SubtitleCue] = []
 
         for block in blocks {
@@ -108,23 +116,27 @@ public enum SubtitleService {
         return cues
     }
 
-    /// Parses HH:MM:SS,mmm or HH:MM:SS.mmm into TimeInterval
     public static func parseTimestamp(_ raw: String) -> TimeInterval? {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        let parts = trimmed.replacingOccurrences(of: ",", with: ".").components(separatedBy: ":")
-        guard parts.count == 3 else { return nil }
+        let token = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            .split(separator: " ", maxSplits: 1)
+            .first.map(String.init) ?? ""
+        let parts = token.replacingOccurrences(of: ",", with: ".").components(separatedBy: ":")
 
-        guard let hours = Double(parts[0]),
-              let minutes = Double(parts[1]),
-              let seconds = Double(parts[2]) else {
-            return nil
+        if parts.count == 3,
+           let hours = Double(parts[0]),
+           let minutes = Double(parts[1]),
+           let seconds = Double(parts[2]) {
+            return (hours * 3600.0) + (minutes * 60.0) + seconds
         }
-
-        return (hours * 3600.0) + (minutes * 60.0) + seconds
+        if parts.count == 2,
+           let minutes = Double(parts[0]),
+           let seconds = Double(parts[1]) {
+            return (minutes * 60.0) + seconds
+        }
+        return nil
     }
 
-    /// Strips HTML formatting tags like <i>, <b>, <u>, <font color="...">
     public static func stripHTMLTags(_ input: String) -> String {
-        return input.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
+        HTMLTextCleaner.stripSubtitleMarkup(input)
     }
 }

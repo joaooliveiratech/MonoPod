@@ -50,14 +50,20 @@ MonoPod identifies incompatible or high-resolution audio and provides batch conv
    - ID3 / MP4 Tag Preservation            - High-efficiency playback
 ```
 
-### Conversion Profiles
+### Conversion Engines & Profiles
 
-- **Lossless Transcoding (ALAC)**:
-  - Retains bit-perfect CD quality (16-bit, 44.1 kHz).
-  - Recommended for iPod Classic, iPod Video, iPod Mini, and iPod Nano.
-- **High-Bitrate AAC (256 kbps)**:
-  - Transparent psychoacoustic compression.
-  - Recommended for flash-limited iPod Shuffle devices or users prioritizing maximum storage space.
+- **Reference Encoders**:
+  - **FFmpeg + Apple AudioToolbox (`aac_at`)**: Constrained VBR (`cvbr`), max quality (`-aac_at_quality 0`), SoXR/TPDF triangular dithering, EBU R128 headroom normalization, full metadata/chapters/artwork preservation, and `+faststart` atom ordering.
+  - **Apple Native `afconvert` (CoreAudio fallback)**: Apple Digital Masters settings (`-s 2 -q 127 --src-complexity bats -r 127` for AAC, `alac@44100/1` for strict 16-bit ALAC).
+  - **LAME MP3 (`libmp3lame`)**: High-quality 320 kbps with **ID3v2.3** tags for universal iPod 1G–7G compatibility.
+- **Lossless Transcoding (ALAC 16-bit / 44.1 kHz)**:
+  - Retains bit-perfect CD quality without forcing DAC resampling.
+  - Recommended for iPod Classic (6G/6.5G/7G), iPod Video (5G/5.5G), iPod 4G/Photo, iPod Mini 2G, and iPod Nano (1G–7G).
+- **High-Bitrate AAC (256 kbps Constrained VBR)**:
+  - Transparent Apple CoreAudio psychoacoustic compression.
+  - Recommended for iPod 3G, iPod Mini 1G, and iPod Shuffle (1G–4G).
+- **Legacy MP3 (320 kbps ID3v2.3)**:
+  - Recommended for iPod 1st and 2nd Generation (which do not decode AAC or ALAC).
 
 ### Automatic Storage Balancing (`F00` – `F19`)
 

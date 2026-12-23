@@ -38,8 +38,42 @@ public struct TVMazeEpisodeResult: Sendable {
     }
 }
 
+public struct MovieSearchResult: Identifiable, Sendable {
+    public let id: Int
+    public let title: String
+    public let director: String
+    public let genre: String
+    public let summary: String
+    public let releaseYear: Int?
+    public let posterURL: URL?
+    public let contentAdvisoryRating: String
+
+    public init(
+        id: Int,
+        title: String,
+        director: String,
+        genre: String,
+        summary: String,
+        releaseYear: Int?,
+        posterURL: URL?,
+        contentAdvisoryRating: String = ""
+    ) {
+        self.id = id
+        self.title = title
+        self.director = director
+        self.genre = genre
+        self.summary = summary
+        self.releaseYear = releaseYear
+        self.posterURL = posterURL
+        self.contentAdvisoryRating = contentAdvisoryRating
+    }
+}
+
 public struct VideoExtractedMetadata: Sendable {
     public var title: String
+    public var description: String
+    public var genre: String
+    public var year: Int
     public var durationMs: Int
     public var width: Int
     public var height: Int
@@ -53,6 +87,9 @@ public struct VideoExtractedMetadata: Sendable {
 
     public init(
         title: String,
+        description: String = "",
+        genre: String = "",
+        year: Int = 0,
         durationMs: Int,
         width: Int,
         height: Int,
@@ -61,6 +98,9 @@ public struct VideoExtractedMetadata: Sendable {
         fileFormat: String
     ) {
         self.title = title
+        self.description = description
+        self.genre = genre
+        self.year = year
         self.durationMs = durationMs
         self.width = width
         self.height = height
@@ -72,10 +112,22 @@ public struct VideoExtractedMetadata: Sendable {
 
 public enum VideoMetadataService {
 
-    // MARK: - Frame Thumbnail Generator (AVAssetImageGenerator)
+    // MARK: - Frame Thumbnail Generator
 
-    /// Captures a crisp still frame from the video at a given time or at 10% into the duration
     public static func captureFrame(from videoURL: URL, atSeconds: Double? = nil) async throws -> NSImage {
+        let cgImage = try await captureCGFrame(from: videoURL, atSeconds: atSeconds)
+        return NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height))
+    }
+
+    public static func captureFrameData(from videoURL: URL, atSeconds: Double? = nil) async throws -> Data {
+        let cgImage = try await captureCGFrame(from: videoURL, atSeconds: atSeconds)
+        guard let jpeg = ImageProcessing.encodeJPEG(cgImage: cgImage, quality: 0.90) else {
+            throw VideoConversionError.processFailed("Could not encode captured video frame.")
+        }
+        return jpeg
+    }
+
+    private static func captureCGFrame(from videoURL: URL, atSeconds: Double? = nil) async throws -> CGImage {
         guard FileManager.default.fileExists(atPath: videoURL.path) else {
             throw VideoConversionError.fileNotFound(videoURL)
         }
@@ -95,18 +147,7 @@ public enum VideoMetadataService {
         }
 
         let (cgImage, _) = try await generator.image(at: targetTime)
-        return NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height))
-    }
-
-    /// Captures JPEG data for embedding into file or iPod Artwork
-    public static func captureFrameData(from videoURL: URL, atSeconds: Double? = nil) async throws -> Data {
-        let image = try await captureFrame(from: videoURL, atSeconds: atSeconds)
-        guard let tiff = image.tiffRepresentation,
-              let rep = NSBitmapImageRep(data: tiff),
-              let jpeg = rep.representation(using: .jpeg, properties: [.compressionFactor: 0.9]) else {
-            throw VideoConversionError.processFailed("Não foi possível codificar o frame capturado.")
-        }
-        return jpeg
+        return cgImage
     }
 
     // MARK: - Metadata Extraction
@@ -126,8 +167,10 @@ public enum VideoMetadataService {
 
         if let track = try? await asset.loadTracks(withMediaType: .video).first {
             if let size = try? await track.load(.naturalSize) {
-                w = Int(size.width)
-                h = Int(size.height)
+                let transform = (try? await track.load(.preferredTransform)) ?? .identity
+                let transformed = size.applying(transform)
+                w = Int(abs(transformed.width).rounded())
+                h = Int(abs(transformed.height).rounded())
             }
             if let f = try? await track.load(.nominalFrameRate) {
                 fps = f
@@ -138,10 +181,25 @@ public enum VideoMetadataService {
         let ext = videoURL.pathExtension.lowercased()
 
         var title = videoURL.deletingPathExtension().lastPathComponent
+        var description = ""
+        var genre = ""
+        var year = 0
+
         if let commonItems = try? await asset.load(.commonMetadata) {
             for item in commonItems {
-                if item.commonKey == .commonKeyTitle, let s = try? await item.load(.stringValue), !s.isEmpty {
+                guard let s = try? await item.load(.stringValue), !s.isEmpty else { continue }
+                switch item.commonKey {
+                case .commonKeyTitle:
                     title = s
+                case .commonKeyDescription:
+                    description = HTMLTextCleaner.clean(s)
+                case .commonKeyType:
+                    if genre.isEmpty { genre = s }
+                case .commonKeyCreationDate:
+                    if year == 0, let parsedYear = Int(s.prefix(4)), parsedYear >= 1900 {
+                        year = parsedYear
+                    }
+                default:
                     break
                 }
             }
@@ -149,6 +207,9 @@ public enum VideoMetadataService {
 
         return VideoExtractedMetadata(
             title: title,
+            description: description,
+            genre: genre,
+            year: year,
             durationMs: durationMs,
             width: w,
             height: h,
@@ -158,92 +219,121 @@ public enum VideoMetadataService {
         )
     }
 
+    // MARK: - iTunes Movie & TV Search API (Posters + Synopses + Genres)
+
+    public static func searchMovies(query: String) async throws -> [MovieSearchResult] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              let url = NetworkClient.buildURL(
+                base: "https://itunes.apple.com/search",
+                queryItems: [
+                    URLQueryItem(name: "term", value: trimmed),
+                    URLQueryItem(name: "media", value: "movie"),
+                    URLQueryItem(name: "entity", value: "movie"),
+                    URLQueryItem(name: "limit", value: "10")
+                ]
+              ) else {
+            return []
+        }
+
+        let (data, _) = try await NetworkClient.shared.fetchData(from: url, accept: "application/json", timeout: 12)
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let items = json["results"] as? [[String: Any]] else {
+            return []
+        }
+
+        return items.compactMap { item -> MovieSearchResult? in
+            guard let id = item["trackId"] as? Int,
+                  let title = item["trackName"] as? String else { return nil }
+            let director = (item["artistName"] as? String) ?? ""
+            let genre = (item["primaryGenreName"] as? String) ?? ""
+            let rawSummary = (item["longDescription"] as? String) ?? (item["shortDescription"] as? String) ?? ""
+            let summary = HTMLTextCleaner.clean(rawSummary)
+            let releaseYear = (item["releaseDate"] as? String).flatMap { Int($0.prefix(4)) }
+            let rating = (item["contentAdvisoryRating"] as? String) ?? ""
+            var posterURL: URL? = nil
+            if let art100 = item["artworkUrl100"] as? String {
+                let highRes = art100.replacingOccurrences(
+                    of: #"\d+x\d+bb\.(jpg|png)"#,
+                    with: "1200x1200bb.jpg",
+                    options: .regularExpression
+                )
+                posterURL = URL(string: highRes) ?? URL(string: art100)
+            }
+            return MovieSearchResult(
+                id: id,
+                title: title,
+                director: director,
+                genre: genre,
+                summary: summary,
+                releaseYear: releaseYear,
+                posterURL: posterURL,
+                contentAdvisoryRating: rating
+            )
+        }
+    }
+
     // MARK: - TVMaze API (Public, Zero Auth)
 
     public static func searchTVShows(query: String) async throws -> [TVMazeShowResult] {
-        guard let encoded = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
-              let url = URL(string: "https://api.tvmaze.com/search/shows?q=\(encoded)") else {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              let url = NetworkClient.buildURL(
+                base: "https://api.tvmaze.com/search/shows",
+                queryItems: [URLQueryItem(name: "q", value: trimmed)]
+              ) else {
             return []
         }
 
-        let (data, response) = try await URLSession.shared.data(from: url)
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-            return []
-        }
-
+        let (data, _) = try await NetworkClient.shared.fetchData(from: url, accept: "application/json", timeout: 12)
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
             return []
         }
 
-        var results: [TVMazeShowResult] = []
-        for item in json {
+        return json.compactMap { item -> TVMazeShowResult? in
             guard let show = item["show"] as? [String: Any],
                   let id = show["id"] as? Int,
                   let name = show["name"] as? String else {
-                continue
+                return nil
             }
 
-            let rawSummary = (show["summary"] as? String) ?? ""
-            let cleanSummary = rawSummary
-                .replacingOccurrences(of: "<p>", with: "")
-                .replacingOccurrences(of: "</p>", with: "")
-                .replacingOccurrences(of: "<b>", with: "")
-                .replacingOccurrences(of: "</b>", with: "")
-                .replacingOccurrences(of: "<i>", with: "")
-                .replacingOccurrences(of: "</i>", with: "")
-                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let cleanSummary = HTMLTextCleaner.clean((show["summary"] as? String) ?? "")
+            let premieredYear = (show["premiered"] as? String).flatMap { Int($0.prefix(4)) }
+            let images = show["image"] as? [String: Any]
+            let origURL = (images?["original"] as? String).flatMap(URL.init(string:))
+            let medURL = (images?["medium"] as? String).flatMap(URL.init(string:))
 
-            var premieredYear: Int? = nil
-            if let premiered = show["premiered"] as? String, let y = Int(premiered.prefix(4)) {
-                premieredYear = y
-            }
-
-            var origURL: URL? = nil
-            var medURL: URL? = nil
-            if let images = show["image"] as? [String: Any] {
-                if let orig = images["original"] as? String { origURL = URL(string: orig) }
-                if let med = images["medium"] as? String { medURL = URL(string: med) }
-            }
-
-            results.append(TVMazeShowResult(
+            return TVMazeShowResult(
                 id: id,
                 name: name,
                 summary: cleanSummary,
                 premieredYear: premieredYear,
                 posterURL: origURL ?? medURL,
                 mediumPosterURL: medURL ?? origURL
-            ))
+            )
         }
-
-        return results
     }
 
     public static func fetchEpisode(showID: Int, season: Int, episode: Int) async throws -> TVMazeEpisodeResult? {
-        guard let url = URL(string: "https://api.tvmaze.com/shows/\(showID)/episodebynumber?season=\(season)&number=\(episode)") else {
+        guard let url = NetworkClient.buildURL(
+            base: "https://api.tvmaze.com/shows/\(showID)/episodebynumber",
+            queryItems: [
+                URLQueryItem(name: "season", value: String(season)),
+                URLQueryItem(name: "number", value: String(episode))
+            ]
+        ) else {
             return nil
         }
 
-        let (data, response) = try await URLSession.shared.data(from: url)
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-            return nil
-        }
-
+        let (data, _) = try await NetworkClient.shared.fetchData(from: url, accept: "application/json", timeout: 12)
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let id = json["id"] as? Int,
               let name = json["name"] as? String else {
             return nil
         }
 
-        let rawSummary = (json["summary"] as? String) ?? ""
-        let cleanSummary = rawSummary
-            .replacingOccurrences(of: "<p>", with: "")
-            .replacingOccurrences(of: "</p>", with: "")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-
-        var imgURL: URL? = nil
-        if let images = json["image"] as? [String: Any], let orig = images["original"] as? String {
-            imgURL = URL(string: orig)
-        }
+        let cleanSummary = HTMLTextCleaner.clean((json["summary"] as? String) ?? "")
+        let imgURL = ((json["image"] as? [String: Any])?["original"] as? String).flatMap(URL.init(string:))
 
         return TVMazeEpisodeResult(
             id: id,
@@ -256,10 +346,7 @@ public enum VideoMetadataService {
     }
 
     public static func downloadImageData(from url: URL) async throws -> Data {
-        let (data, response) = try await URLSession.shared.data(from: url)
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-            throw VideoConversionError.processFailed("Falha ao baixar imagem do pôster.")
-        }
+        let (data, _) = try await NetworkClient.shared.fetchData(from: url, timeout: 15)
         return data
     }
 }

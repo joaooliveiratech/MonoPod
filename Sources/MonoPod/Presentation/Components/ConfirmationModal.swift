@@ -31,40 +31,24 @@ public struct ConfirmationModal<Content: View>: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: MonoPodTheme.sheetSpacing) {
-            HStack(alignment: .top, spacing: 14) {
-                MonoPodIconTile(
-                    systemImage: isDestructive ? "exclamationmark.triangle.fill" : "questionmark",
-                    tint: isDestructive ? Color(nsColor: .systemRed) : MonoPodTheme.accentColor,
-                    size: MonoPodTheme.sheetIconSize
-                )
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title)
-                        .font(.system(size: 15, weight: .semibold))
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(message)
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-
+        MonoPodSheet(
+            title: title,
+            subtitle: message,
+            systemImage: isDestructive ? "exclamationmark.triangle.fill" : "questionmark.circle.fill",
+            tint: isDestructive ? Color(nsColor: .systemRed) : MonoPodTheme.accentColor,
+            size: .compact
+        ) {
             details()
+        } footer: {
+            Spacer()
 
-            HStack(spacing: 8) {
-                Spacer()
+            Button(cancelTitle, action: onCancel)
+                .buttonStyle(LiquidGlassButton())
+                .keyboardShortcut(.cancelAction)
 
-                Button(cancelTitle, action: onCancel)
-                    .buttonStyle(LiquidGlassButton())
-                    .keyboardShortcut(.cancelAction)
-
-                Button(confirmTitle, action: onConfirm)
-                    .buttonStyle(LiquidGlassButton(isProminent: true, isDestructive: isDestructive))
-                    .keyboardShortcut(.defaultAction)
-            }
+            Button(confirmTitle, action: onConfirm)
+                .buttonStyle(LiquidGlassButton(isProminent: true, isDestructive: isDestructive))
+                .keyboardShortcut(.defaultAction)
         }
-        .padding(MonoPodTheme.sheetPadding)
-        .frame(width: MonoPodTheme.SheetSize.compact.width)
     }
 }

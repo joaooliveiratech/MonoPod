@@ -58,6 +58,17 @@ public struct AudioProfile: Identifiable, Sendable, Hashable {
         isPortuguese ? subtitle : subtitleEN
     }
 
+    public var formattedSampleRate: String {
+        Self.formatSampleRate(sampleRate)
+    }
+
+    public static func formatSampleRate(_ hz: Int) -> String {
+        if hz % 1000 == 0 {
+            return "\(hz / 1000) kHz"
+        }
+        return String(format: "%.1f kHz", Double(hz) / 1000.0)
+    }
+
     public static let alac16_441 = AudioProfile(
         id: "alac_16_44100",
         name: "ALAC Lossless (44.1 kHz)",
@@ -237,6 +248,30 @@ public struct iPodHardwareProfile: Identifiable, Sendable {
         self.supportedProfiles = supportedProfiles
         self.recommendedProfile = recommendedProfile
     }
+    public var formattedMaxSampleRate: String {
+        AudioProfile.formatSampleRate(maxSampleRate)
+    }
+
+    public func audioRecommendationReason(isPortuguese: Bool) -> String {
+        if !supportsAAC {
+            return isPortuguese
+                ? "O \(modelName) suporta apenas MP3/WAV/AIFF (sem AAC/ALAC). MP3 320 kbps garante máxima qualidade e compatibilidade."
+                : "\(modelName) only supports MP3/WAV/AIFF (no AAC/ALAC). MP3 320 kbps delivers maximum fidelity and compatibility."
+        }
+        if !supportsALAC {
+            return isPortuguese
+                ? "O \(modelName) não decodifica ALAC nativamente. AAC 256 kbps VBR (CoreAudio) oferece transparência de estúdio sem engasgos."
+                : "\(modelName) does not decode ALAC natively. CoreAudio AAC 256 kbps VBR delivers studio transparency with zero stutters."
+        }
+        if recommendedProfile.codec == .aac {
+            return isPortuguese
+                ? "Embora suporte ALAC, o \(modelName) possui armazenamento flash compacto. AAC 256 kbps VBR (CoreAudio) maximiza espaço e bateria."
+                : "Although ALAC is supported, \(modelName) has compact flash storage. CoreAudio AAC 256 kbps VBR maximizes capacity and battery."
+        }
+        return isPortuguese
+            ? "ALAC 16-bit / \(recommendedProfile.formattedSampleRate) preserva qualidade de CD bit-perfect sem forçar reamostragem no DAC \(dacInfo)."
+            : "16-bit / \(recommendedProfile.formattedSampleRate) ALAC preserves bit-perfect CD quality without forcing resampling on the \(dacInfo)."
+    }
 }
 
 public enum iPodHardwareDatabase {
@@ -254,9 +289,33 @@ public enum iPodHardwareDatabase {
         .aiff16_441
     ]
 
-    private static let noALACProfiles: [AudioProfile] = [
+    private static let classic441Profiles: [AudioProfile] = [
+        .alac16_441,
         .aac320,
         .aac256,
+        .aac192,
+        .aac128,
+        .mp3_320,
+        .mp3_256,
+        .wav16_441,
+        .aiff16_441
+    ]
+
+    private static let shuffleLosslessCapableProfiles: [AudioProfile] = [
+        .aac256,
+        .aac320,
+        .aac192,
+        .aac128,
+        .alac16_441,
+        .mp3_320,
+        .mp3_256,
+        .wav16_441,
+        .aiff16_441
+    ]
+
+    private static let noALACProfiles: [AudioProfile] = [
+        .aac256,
+        .aac320,
         .aac192,
         .aac128,
         .mp3_320,
@@ -273,40 +332,73 @@ public enum iPodHardwareDatabase {
     ]
 
     public static func profile(for device: iPodDevice) -> iPodHardwareProfile {
-        let modelStr = device.modelNumber.uppercased()
-        let genStr = device.generation.lowercased()
-        let nameStr = device.modelName.lowercased()
-
-        return profile(modelNumStr: modelStr, generation: genStr, modelName: nameStr)
+        return profile(
+            modelNumStr: device.modelNumber.uppercased(),
+            generation: device.generation.lowercased(),
+            modelName: device.modelName.lowercased(),
+            serialNumber: device.serialNumber,
+            usbProductID: device.usbProductID
+        )
     }
 
-    public static func profile(modelNumStr: String, generation: String = "", modelName: String = "") -> iPodHardwareProfile {
-        var prefix = String(modelNumStr.prefix(5)).uppercased()
+    public static func profile(
+        modelNumStr: String,
+        generation: String = "",
+        modelName: String = "",
+        serialNumber: String = "",
+        usbProductID: Int? = nil
+    ) -> iPodHardwareProfile {
+        var effectiveModelNum = modelNumStr
+        var effectiveGen = generation.lowercased()
+        var effectiveName = modelName.lowercased()
+
+        if effectiveModelNum.isEmpty, let fromSerial = SysInfoParser.resolveModelFromSerialNumber(serialNumber) {
+            effectiveModelNum = fromSerial.modelNum
+            effectiveName = fromSerial.modelName.lowercased()
+            effectiveGen = fromSerial.generation.lowercased()
+        }
+
+        if effectiveModelNum.isEmpty, let pid = usbProductID, let fromUSB = SysInfoParser.resolveModelFromUSBProductID(pid) {
+            effectiveName = fromUSB.modelName.lowercased()
+            effectiveGen = fromUSB.generation.lowercased()
+        }
+
+        var prefix = String(effectiveModelNum.prefix(5)).uppercased()
         if prefix.hasPrefix("X") || prefix.hasPrefix("P") {
             prefix = "M" + prefix.dropFirst()
         }
 
-        // 1. iPod Shuffle (No ALAC support on any Shuffle hardware)
+        // 1. iPod Shuffle (1G/2G: no ALAC; 3G/4G: supports ALAC officially, AAC 256k VBR recommended for 2-4GB flash)
         if prefix.hasPrefix("M972") || // Shuffle 1G
            prefix.hasPrefix("MA56") || prefix.hasPrefix("MA94") || prefix.hasPrefix("MA95") || prefix.hasPrefix("MB22") || prefix.hasPrefix("MB23") || prefix.hasPrefix("MB51") || prefix.hasPrefix("MB52") || // Shuffle 2G
            prefix.hasPrefix("MB86") || prefix.hasPrefix("MC16") || prefix.hasPrefix("MC30") || prefix.hasPrefix("MC32") || prefix.hasPrefix("MC33") || prefix.hasPrefix("MC38") || // Shuffle 3G
            prefix.hasPrefix("MC58") || prefix.hasPrefix("MC74") || prefix.hasPrefix("MC75") || prefix.hasPrefix("MD77") || prefix.hasPrefix("MD78") || prefix.hasPrefix("MKM") || // Shuffle 4G
-           generation.contains("shuffle") || modelName.contains("shuffle") {
+           effectiveGen.contains("shuffle") || effectiveName.contains("shuffle") {
 
             let shuffleGen: String
             let year: Int
-            if prefix.hasPrefix("M972") || generation.contains("1st") {
+            let dac: String
+            let supportsALAC: Bool
+            if prefix.hasPrefix("M972") || effectiveGen.contains("1st") {
                 shuffleGen = "1st Generation"
                 year = 2005
-            } else if prefix.hasPrefix("MA") || prefix.hasPrefix("MB22") || prefix.hasPrefix("MB51") || generation.contains("2nd") {
+                dac = "SigmaTel STMP3550 DSP"
+                supportsALAC = false
+            } else if prefix.hasPrefix("MA") || prefix.hasPrefix("MB22") || prefix.hasPrefix("MB23") || prefix.hasPrefix("MB51") || prefix.hasPrefix("MB52") || effectiveGen.contains("2nd") {
                 shuffleGen = "2nd Generation"
                 year = 2006
-            } else if prefix.hasPrefix("MB86") || prefix.hasPrefix("MC16") || prefix.hasPrefix("MC3") || generation.contains("3rd") {
+                dac = "SigmaTel STMP3600 DSP"
+                supportsALAC = false
+            } else if prefix.hasPrefix("MB86") || prefix.hasPrefix("MC16") || prefix.hasPrefix("MC3") || effectiveGen.contains("3rd") {
                 shuffleGen = "3rd Generation"
                 year = 2009
+                dac = "Cirrus Logic DSP"
+                supportsALAC = true
             } else {
                 shuffleGen = "4th Generation"
                 year = 2010
+                dac = "Cirrus Logic DSP"
+                supportsALAC = true
             }
 
             let shuffleSlug = shuffleGen.prefix(3).lowercased()
@@ -315,20 +407,20 @@ public enum iPodHardwareDatabase {
                 modelName: "iPod Shuffle (\(shuffleGen))",
                 generation: "Shuffle \(shuffleGen)",
                 releaseYear: year,
-                dacInfo: "SigmaTel / Cirrus Logic DSP",
-                supportsALAC: false,
+                dacInfo: dac,
+                supportsALAC: supportsALAC,
                 supportsAAC: true,
                 maxSampleRate: 44100,
                 maxBitDepth: 16,
-                supportedProfiles: noALACProfiles,
+                supportedProfiles: supportsALAC ? shuffleLosslessCapableProfiles : noALACProfiles,
                 recommendedProfile: .aac256
             )
         }
 
-        // 2. iPod 1st Gen & 2nd Gen (Scroll / Touch Wheel) - No ALAC
-        if prefix.hasPrefix("M854") || prefix.hasPrefix("M873") || prefix.hasPrefix("M874") ||
-           (generation.contains("1st gen") && !generation.contains("nano") && !generation.contains("mini")) ||
-           (generation.contains("2nd gen") && !generation.contains("nano") && !generation.contains("mini")) {
+        // 2. iPod 1st Gen & 2nd Gen (Scroll / Touch Wheel) - No AAC, No ALAC
+        if prefix.hasPrefix("M854") || prefix.hasPrefix("M869") || prefix.hasPrefix("M870") || prefix.hasPrefix("M873") || prefix.hasPrefix("M874") ||
+           (effectiveGen.contains("1st gen") && !effectiveGen.contains("nano") && !effectiveGen.contains("mini")) ||
+           (effectiveGen.contains("2nd gen") && !effectiveGen.contains("nano") && !effectiveGen.contains("mini")) {
             return iPodHardwareProfile(
                 id: "ipod_1g_2g",
                 modelName: "iPod (1st/2nd Gen)",
@@ -344,27 +436,28 @@ public enum iPodHardwareDatabase {
             )
         }
 
-        // 3. iPod 3rd Gen (2003) - ALAC added in firmware 2.2
-        if prefix.hasPrefix("M897") || prefix.hasPrefix("M894") || prefix.hasPrefix("M946") ||
-           (generation.contains("3rd gen") && !generation.contains("nano") && !generation.contains("shuffle")) {
+        // 3. iPod 3rd Gen (2003) - Supports AAC & MP3, no official ALAC support
+        if prefix.hasPrefix("M897") || prefix.hasPrefix("M894") || prefix.hasPrefix("M924") || prefix.hasPrefix("M946") ||
+           (effectiveGen.contains("3rd gen") && !effectiveGen.contains("nano") && !effectiveGen.contains("shuffle")) {
             return iPodHardwareProfile(
                 id: "ipod_3g",
                 modelName: "iPod (3rd Gen)",
                 generation: "3rd Generation (2003)",
                 releaseYear: 2003,
                 dacInfo: "Wolfson WM8731 DAC",
-                supportsALAC: true,
+                supportsALAC: false,
                 supportsAAC: true,
                 maxSampleRate: 44100,
                 maxBitDepth: 16,
-                supportedProfiles: standardClassicProfiles,
-                recommendedProfile: .alac16_441
+                supportedProfiles: noALACProfiles,
+                recommendedProfile: .aac256
             )
         }
 
         // 4. iPod 4th Gen & iPod Photo / Color (2004-2005)
-        if prefix.hasPrefix("M928") || prefix.hasPrefix("M926") || prefix.hasPrefix("M958") || prefix.hasPrefix("M982") || prefix.hasPrefix("MA07") || prefix.hasPrefix("MA12") ||
-           generation.contains("4th gen") || generation.contains("photo") || modelName.contains("photo") {
+        if prefix.hasPrefix("M928") || prefix.hasPrefix("M926") || prefix.hasPrefix("M958") || prefix.hasPrefix("M982") || prefix.hasPrefix("M983") || prefix.hasPrefix("MA07") || prefix.hasPrefix("MA12") ||
+           (effectiveGen.contains("4th gen") && !effectiveGen.contains("nano") && !effectiveGen.contains("shuffle")) ||
+           effectiveGen.contains("photo") || effectiveName.contains("photo") {
             return iPodHardwareProfile(
                 id: "ipod_4g",
                 modelName: "iPod (4th Gen / Photo)",
@@ -382,7 +475,7 @@ public enum iPodHardwareDatabase {
 
         // 5. iPod Classic 6.5th Gen (120GB Late 2008 - MB562, MB564, MB565)
         if prefix.hasPrefix("MB56") || prefix == "MB565" || prefix == "MB562" || prefix == "MB564" ||
-           generation.contains("6.5") || modelName.contains("120") {
+           effectiveGen.contains("6.5") || (prefix.isEmpty && effectiveName.contains("120")) {
             return iPodHardwareProfile(
                 id: "ipod_classic_6_5g",
                 modelName: "iPod Classic (120GB)",
@@ -402,7 +495,7 @@ public enum iPodHardwareDatabase {
 
         // 6. iPod Classic 7th Gen (160GB Late 2009 - MC293, MC297)
         if prefix.hasPrefix("MC29") || prefix == "MC293" || prefix == "MC297" ||
-           generation.contains("7th") || modelName.contains("160") {
+           (effectiveGen.contains("7th") && !effectiveGen.contains("nano")) || (prefix.isEmpty && effectiveName.contains("160")) {
             return iPodHardwareProfile(
                 id: "ipod_classic_7g",
                 modelName: "iPod Classic (160GB)",
@@ -423,8 +516,8 @@ public enum iPodHardwareDatabase {
         // 7. iPod Classic 6th Gen (80GB/160GB 2007 - MB029, MB147, MB145, MB150)
         if prefix == "MB029" || prefix == "MB147" || prefix == "MB145" || prefix == "MB150" ||
            prefix.hasPrefix("MB02") || prefix.hasPrefix("MB14") || prefix.hasPrefix("MB15") ||
-           (generation.contains("6th") && !generation.contains("nano") && !generation.contains("6.5")) ||
-           (modelName.contains("classic") && !modelName.contains("120") && !modelName.contains("160")) {
+           (prefix.isEmpty && effectiveGen.contains("6th") && !effectiveGen.contains("nano") && !effectiveGen.contains("6.5")) ||
+           (prefix.isEmpty && effectiveName.contains("classic") && !effectiveName.contains("120") && !effectiveName.contains("160")) {
             return iPodHardwareProfile(
                 id: "ipod_classic_6g",
                 modelName: "iPod Classic (6th Gen)",
@@ -446,9 +539,9 @@ public enum iPodHardwareDatabase {
         if prefix == "MA002" || prefix == "MA146" || prefix == "MA003" || prefix == "MA147" ||
            prefix == "MA444" || prefix == "MA446" || prefix == "MA448" || prefix == "MA450" || prefix == "MA452" ||
            prefix.hasPrefix("MA44") || prefix.hasPrefix("MA45") ||
-           ((generation.contains("5th") || generation.contains("5.5")) && !generation.contains("6") && !generation.contains("nano")) ||
-           modelName.contains("video") {
-            let isEnhanced = prefix.hasPrefix("MA44") || prefix.hasPrefix("MA45") || generation.contains("5.5")
+           ((effectiveGen.contains("5th") || effectiveGen.contains("5.5")) && !effectiveGen.contains("6") && !effectiveGen.contains("nano")) ||
+           effectiveName.contains("video") {
+            let isEnhanced = prefix.hasPrefix("MA44") || prefix.hasPrefix("MA45") || effectiveGen.contains("5.5")
             return iPodHardwareProfile(
                 id: isEnhanced ? "ipod_video_5_5g" : "ipod_video_5g",
                 modelName: isEnhanced ? "iPod Video (5.5th Gen)" : "iPod Video (5th Gen)",
@@ -466,59 +559,59 @@ public enum iPodHardwareDatabase {
             )
         }
 
-        // 9. iPod Mini (1st & 2nd Gen)
+        // 9. iPod Mini (1st Gen: no ALAC; 2nd Gen: ALAC supported at 44.1 kHz)
         if prefix.hasPrefix("M916") || prefix.hasPrefix("M943") || prefix.hasPrefix("M980") ||
-           generation.contains("mini") || modelName.contains("mini") {
-            let isMini2 = prefix.hasPrefix("M980") || generation.contains("2nd") || generation.contains("2g")
+           effectiveGen.contains("mini") || effectiveName.contains("mini") {
+            let isMini2 = prefix.hasPrefix("M980") || effectiveGen.contains("2nd") || effectiveGen.contains("2g")
             return iPodHardwareProfile(
                 id: isMini2 ? "ipod_mini_2g" : "ipod_mini_1g",
                 modelName: isMini2 ? "iPod Mini (2nd Gen)" : "iPod Mini (1st Gen)",
                 generation: isMini2 ? "Mini 2G (2005)" : "Mini 1G (2004)",
                 releaseYear: isMini2 ? 2005 : 2004,
                 dacInfo: "Wolfson WM8731 DAC",
-                supportsALAC: true,
+                supportsALAC: isMini2,
                 supportsAAC: true,
                 maxSampleRate: 44100,
                 maxBitDepth: 16,
-                supportedProfiles: standardClassicProfiles,
-                recommendedProfile: .alac16_441
+                supportedProfiles: isMini2 ? classic441Profiles : noALACProfiles,
+                recommendedProfile: isMini2 ? .alac16_441 : .aac256
             )
         }
 
         // 10. iPod Nano (1st to 7th Gen)
-        if prefix.hasPrefix("MA004") || prefix.hasPrefix("MA09") || prefix.hasPrefix("MA10") || prefix.hasPrefix("MA35") ||
+        if prefix == "MA004" || prefix == "MA005" || prefix.hasPrefix("MA09") || prefix.hasPrefix("MA10") || prefix.hasPrefix("MA35") ||
            prefix.hasPrefix("MA42") || prefix.hasPrefix("MA47") || prefix.hasPrefix("MA48") || prefix.hasPrefix("MA49") ||
            prefix.hasPrefix("MB24") || prefix.hasPrefix("MB25") || prefix.hasPrefix("MB26") || prefix.hasPrefix("MB34") ||
            prefix.hasPrefix("MB59") || prefix.hasPrefix("MB60") || prefix.hasPrefix("MB73") || prefix.hasPrefix("MB74") || prefix.hasPrefix("MB75") || prefix.hasPrefix("MB90") || prefix.hasPrefix("MB91") ||
            prefix.hasPrefix("MC02") || prefix.hasPrefix("MC03") || prefix.hasPrefix("MC04") || prefix.hasPrefix("MC05") || prefix.hasPrefix("MC06") || prefix.hasPrefix("MC07") ||
            prefix.hasPrefix("MC52") || prefix.hasPrefix("MC68") || prefix.hasPrefix("MC69") ||
            prefix.hasPrefix("MD48") || prefix.hasPrefix("MD47") || prefix.hasPrefix("ME97") || prefix.hasPrefix("MKN") ||
-           generation.contains("nano") || modelName.contains("nano") {
+           effectiveGen.contains("nano") || effectiveName.contains("nano") {
 
             let nanoGen: String
             let year: Int
             let dac: String
-            if prefix.hasPrefix("MA35") || prefix.hasPrefix("MA004") || generation.contains("1st") || generation.contains("1g") {
+            if prefix.hasPrefix("MA35") || prefix == "MA004" || prefix == "MA005" || prefix.hasPrefix("MA09") || prefix.hasPrefix("MA10") || effectiveGen.contains("1st") || effectiveGen.contains("1g") {
                 nanoGen = "1st Generation"
                 year = 2005
                 dac = "Wolfson WM8975 DAC"
-            } else if prefix.hasPrefix("MA42") || prefix.hasPrefix("MA48") || generation.contains("2nd") || generation.contains("2g") {
+            } else if prefix.hasPrefix("MA42") || prefix.hasPrefix("MA47") || prefix.hasPrefix("MA48") || prefix.hasPrefix("MA49") || effectiveGen.contains("2nd") || effectiveGen.contains("2g") {
                 nanoGen = "2nd Generation"
                 year = 2006
                 dac = "Wolfson WM8975 DAC"
-            } else if prefix.hasPrefix("MB24") || prefix.hasPrefix("MB25") || generation.contains("3rd") || generation.contains("3g") {
+            } else if prefix.hasPrefix("MB24") || prefix.hasPrefix("MB25") || prefix.hasPrefix("MB26") || prefix.hasPrefix("MB34") || effectiveGen.contains("3rd") || effectiveGen.contains("3g") {
                 nanoGen = "3rd Generation"
                 year = 2007
                 dac = "Cirrus Logic CS42L55 DAC"
-            } else if prefix.hasPrefix("MB59") || prefix.hasPrefix("MB73") || generation.contains("4th") || generation.contains("4g") {
+            } else if prefix.hasPrefix("MB59") || prefix.hasPrefix("MB60") || prefix.hasPrefix("MB73") || prefix.hasPrefix("MB74") || prefix.hasPrefix("MB75") || prefix.hasPrefix("MB90") || prefix.hasPrefix("MB91") || effectiveGen.contains("4th") || effectiveGen.contains("4g") {
                 nanoGen = "4th Generation"
                 year = 2008
                 dac = "Cirrus Logic CS42L58 DAC"
-            } else if prefix.hasPrefix("MC02") || prefix.hasPrefix("MC04") || generation.contains("5th") || generation.contains("5g") {
+            } else if prefix.hasPrefix("MC02") || prefix.hasPrefix("MC03") || prefix.hasPrefix("MC04") || prefix.hasPrefix("MC05") || prefix.hasPrefix("MC06") || prefix.hasPrefix("MC07") || effectiveGen.contains("5th") || effectiveGen.contains("5g") {
                 nanoGen = "5th Generation"
                 year = 2009
                 dac = "Cirrus Logic CS42L58 DAC"
-            } else if prefix.hasPrefix("MC52") || prefix.hasPrefix("MC68") || generation.contains("6th") || generation.contains("6g") {
+            } else if prefix.hasPrefix("MC52") || prefix.hasPrefix("MC68") || prefix.hasPrefix("MC69") || effectiveGen.contains("6th") || effectiveGen.contains("6g") {
                 nanoGen = "6th Generation"
                 year = 2010
                 dac = "Cirrus Logic CS42L58 DAC"
@@ -577,6 +670,7 @@ public enum iPodHardwareDatabase {
         profile(modelNumStr: "M9282"), // 4G Click Wheel
         profile(modelNumStr: "M8976"), // 3G Touch
         profile(modelNumStr: "M8541"), // 1G Scroll
+        profile(modelNumStr: "M9160"), // Mini 1G
         profile(modelNumStr: "M9800"), // Mini 2G
         profile(modelNumStr: "MA350"), // Nano 1G
         profile(modelNumStr: "MB249"), // Nano 3G
@@ -584,6 +678,7 @@ public enum iPodHardwareDatabase {
         profile(modelNumStr: "MD481"), // Nano 7G
         profile(modelNumStr: "M9724"), // Shuffle 1G
         profile(modelNumStr: "MA564"), // Shuffle 2G
+        profile(modelNumStr: "MB867"), // Shuffle 3G
         profile(modelNumStr: "MC584"), // Shuffle 4G
     ]
 }

@@ -60,7 +60,7 @@ struct LyricsServiceTests {
 
         // moov atom
         // moov.mvhd
-        var mvhdPayload = Data(repeating: 0, count: 100)
+        let mvhdPayload = Data(repeating: 0, count: 100)
         let mvhdSize = UInt32(8 + mvhdPayload.count).bigEndian
         var mvhdAtom = Data()
         withUnsafeBytes(of: mvhdSize) { mvhdAtom.append(contentsOf: $0) }
@@ -207,7 +207,7 @@ struct LyricsServiceTests {
         let fileURL = try createMockMP4()
         defer { try? FileManager.default.removeItem(at: fileURL) }
 
-        let originalData = try Data(contentsOf: fileURL)
+        _ = try Data(contentsOf: fileURL)
 
         let testLyrics = "Testing chunk offset adjustment with some text lines for iPod Classic compatibility."
         try LyricsService.writeLyrics(testLyrics, to: fileURL)

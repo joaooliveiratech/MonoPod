@@ -34,25 +34,19 @@ public struct DeviceStorageBar: View {
             }
             .frame(height: 7)
 
-            HStack(alignment: .center, spacing: 6) {
-                Text(loc.tr(.storage))
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
-                    .foregroundColor(.primary)
-
-                Text("•")
-                    .foregroundColor(.secondary.opacity(0.6))
-                    .font(.system(size: 10))
-
+            HStack(alignment: .center, spacing: 5) {
                 HStack(spacing: 4) {
                     Circle()
                         .fill(MonoPodTheme.diskAudioColor)
                         .frame(width: 6, height: 6)
                     Text(device.formattedUsedSpace)
-                        .font(.system(size: 11, design: .rounded))
-                        .foregroundColor(.secondary)
+                        .font(.system(size: 11, weight: .medium, design: .rounded))
+                        .foregroundColor(.primary.opacity(0.85))
+                        .lineLimit(1)
+                        .fixedSize()
                 }
 
-                Spacer()
+                Spacer(minLength: 4)
 
                 HStack(spacing: 4) {
                     Circle()
@@ -61,6 +55,8 @@ public struct DeviceStorageBar: View {
                     Text("\(device.formattedFreeSpace) \(loc.language == .portuguese ? "livres" : "free")")
                         .font(.system(size: 11, design: .rounded))
                         .foregroundColor(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
             }
         }

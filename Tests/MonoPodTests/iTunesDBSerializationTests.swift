@@ -603,4 +603,29 @@ struct iTunesDBSerializationTests {
         #expect(masterPl?.trackIDs.contains(302) == true)
         #expect(masterPl?.trackIDs.contains(303) == true)
     }
+
+    @Test("iTunesDBWriter refuses unsigned write when requireSignature is true and clears hashingScheme when unsigned")
+    func testRequireSignatureEnforcement() throws {
+        let track = iPodTrack(id: 1, title: "Test", ipodPath: ":iPod_Control:Music:F00:TEST.m4a")
+        let lib = iPodLibrary(tracks: [track], playlists: [], hashingScheme: 1)
+        let writer = iTunesDBWriter()
+
+        #expect(throws: iTunesDBWriteError.self) {
+            _ = try writer.write(library: lib, firewireID: Data(), requireSignature: true)
+        }
+
+        let unsignedData = try writer.write(library: lib, firewireID: Data(), requireSignature: false)
+        let unsignedReader = BinaryReader(data: unsignedData)
+        unsignedReader.seek(to: 0x30)
+        #expect(try unsignedReader.readUInt16() == 0)
+
+        let fwID = Data([0x00, 0x0A, 0x27, 0x00, 0x13, 0x82, 0x9B, 0x2F])
+        let signedData = try writer.write(library: lib, firewireID: fwID, requireSignature: true)
+        let signedReader = BinaryReader(data: signedData)
+        signedReader.seek(to: 0x30)
+        #expect(try signedReader.readUInt16() == 1)
+        signedReader.seek(to: 0x58)
+        let hashBytes = try signedReader.readBytes(20)
+        #expect(hashBytes != Data(repeating: 0, count: 20))
+    }
 }

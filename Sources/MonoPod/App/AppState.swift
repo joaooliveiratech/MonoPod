@@ -129,7 +129,6 @@ public final class AppState: ObservableObject {
     @Published public var duplicateRemovalStatusText: String = ""
     @Published public var duplicateRemovalResult: DuplicateRemovalResult? = nil
     private var duplicateScanTask: Task<Void, Never>?
-    private var duplicateRemovalTask: Task<Void, Never>?
 
     // S.M.A.R.T. HDD / Flash Inspector
     @Published public var isDiskHealthModalPresented: Bool = false
@@ -245,7 +244,8 @@ public final class AppState: ObservableObject {
     private var artworkDBLoadTask: Task<Void, Never>?
 
     private var isDeviceBusy: Bool {
-        isImporting || isSyncing || isSearchingArtwork || isReverseSyncing || isConvertingAudio
+        isImporting || isSyncing || isSearchingArtwork || isReverseSyncing ||
+        isConvertingAudio || isRemovingDuplicates || isProcessingOrphanedFiles || isSurfaceScanning
     }
 
     public func requestEject(device: iPodDevice) {
@@ -261,9 +261,9 @@ public final class AppState: ObservableObject {
             await Task.detached(priority: .userInitiated) {
                 Darwin.sync()
             }.value
-            try? await Task.sleep(nanoseconds: 200_000_000)
+            try? await Task.sleep(for: .milliseconds(200))
             guard let self else { return }
-            let success = self.detector.eject(device: device)
+            let success = await self.detector.ejectAsync(device: device)
             self.isSyncing = false
             if success {
                 self.alertMessage = self.loc.tr(.ejectSuccess)
@@ -282,7 +282,7 @@ public final class AppState: ObservableObject {
                 return
             }
             dismissAlertTask = Task { [weak self] in
-                try? await Task.sleep(nanoseconds: 3_500_000_000)
+                try? await Task.sleep(for: .milliseconds(3500))
                 guard !Task.isCancelled, let self else { return }
                 withAnimation(.easeInOut(duration: 0.3)) {
                     self.alertMessage = nil
@@ -297,6 +297,10 @@ public final class AppState: ObservableObject {
     @Published public var isBatchEditModalPresented: Bool = false
     @Published public var trackToDelete: iPodTrack? = nil
     @Published public var isConfirmDeleteTrackPresented: Bool = false
+    @Published public var tracksToDelete: [iPodTrack] = []
+    @Published public var isConfirmDeleteTracksPresented: Bool = false
+    @Published public var isFolderSyncModalPresented: Bool = false
+    @Published public var isLibraryStatsModalPresented: Bool = false
 
     @Published public var isLyricsViewerPresented: Bool = false
     @Published public var trackForLyricsViewer: iPodTrack? = nil
@@ -358,8 +362,9 @@ public final class AppState: ObservableObject {
             .store(in: &cancellables)
 
         detector.$selectedDevice
+            .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
-                self?.libraryVersion += 1
+                self?.libraryVersion &+= 1
             }
             .store(in: &cancellables)
 
@@ -392,11 +397,18 @@ public final class AppState: ObservableObject {
 
     private func loadSmartPlaylists(from mountPath: URL?) {
         guard let mountPath else { return }
-        smartPlaylistDefinitions = smartPlaylistService.loadDefinitions(from: mountPath)
-        if var device = detector.selectedDevice, var library = device.library {
-            smartPlaylistService.updateAllSmartPlaylists(in: &library, definitions: &smartPlaylistDefinitions)
-            device.library = library
-            detector.selectedDevice = device
+        let service = smartPlaylistService
+        Task { [weak self] in
+            let loaded = await Task.detached(priority: .utility) {
+                service.loadDefinitions(from: mountPath)
+            }.value
+            guard let self, self.detector.selectedDevice?.mountPath == mountPath else { return }
+            self.smartPlaylistDefinitions = loaded
+            if var device = self.detector.selectedDevice, var library = device.library {
+                self.smartPlaylistService.updateAllSmartPlaylists(in: &library, definitions: &self.smartPlaylistDefinitions)
+                device.library = library
+                self.detector.selectedDevice = device
+            }
         }
     }
 
@@ -431,7 +443,12 @@ public final class AppState: ObservableObject {
         if var lib = updatedSnapshot.library {
             smartPlaylistService.updateAllSmartPlaylists(in: &lib, definitions: &smartPlaylistDefinitions)
             updatedSnapshot.library = lib
-            smartPlaylistService.saveDefinitions(Array(smartPlaylistDefinitions.values), to: updatedSnapshot.mountPath)
+            let definitionsToSave = Array(smartPlaylistDefinitions.values)
+            let mountPath = updatedSnapshot.mountPath
+            let service = smartPlaylistService
+            Task.detached(priority: .utility) {
+                service.saveDefinitions(definitionsToSave, to: mountPath)
+            }
         }
         if showsSyncIndicator {
             pendingIndicatorCommits += 1
@@ -468,8 +485,24 @@ public final class AppState: ObservableObject {
               let committedLibrary = committed.library else { return }
 
         var changed = false
+        if committed.totalSpaceBytes > 0 && device.totalSpaceBytes != committed.totalSpaceBytes {
+            device.totalSpaceBytes = committed.totalSpaceBytes
+            changed = true
+        }
+        if device.freeSpaceBytes != committed.freeSpaceBytes {
+            device.freeSpaceBytes = committed.freeSpaceBytes
+            changed = true
+        }
+        if device.firewireGUID.isEmpty && !committed.firewireGUID.isEmpty {
+            device.firewireGUID = committed.firewireGUID
+            changed = true
+        }
         if library.referenceInfo == nil, let referenceInfo = committedLibrary.referenceInfo {
             library.referenceInfo = referenceInfo
+            changed = true
+        }
+        if library.playlists != committedLibrary.playlists {
+            library.playlists = committedLibrary.playlists
             changed = true
         }
         if !trackIDs.isEmpty {
@@ -642,9 +675,6 @@ public final class AppState: ObservableObject {
 
         Task { [weak self] in
             let outcome = await write.value
-            if case .success = outcome {
-                try? await Task.sleep(nanoseconds: 800_000_000)
-            }
             guard let self else { return }
             self.isSyncing = false
             self.activeBackgroundTask = nil
@@ -871,6 +901,54 @@ public final class AppState: ObservableObject {
 
     public var playlistsList: [iPodPlaylist] {
         musicPlaylistsList
+    }
+
+    public struct LibraryDomainStats: Equatable {
+        public let musicCount: Int
+        public let audiobookCount: Int
+        public let podcastCount: Int
+        public let unplayedPodcastCount: Int
+        public let videoCount: Int
+        public let tracksByID: [UInt32: iPodTrack]
+    }
+
+    private var cachedDomainStats: (version: Int, stats: LibraryDomainStats)?
+
+    public var libraryDomainStats: LibraryDomainStats {
+        if let cached = cachedDomainStats, cached.version == libraryVersion {
+            return cached.stats
+        }
+        let tracks = detector.selectedDevice?.library?.tracks ?? []
+        var musicCount = 0
+        var audiobookCount = 0
+        var podcastCount = 0
+        var unplayedPodcastCount = 0
+        var videoCount = 0
+        var byID: [UInt32: iPodTrack] = [:]
+        byID.reserveCapacity(tracks.count)
+        for track in tracks {
+            byID[track.id] = track
+            if track.isVideo {
+                videoCount += 1
+            } else if track.isPodcast {
+                podcastCount += 1
+                if track.isUnplayed { unplayedPodcastCount += 1 }
+            } else if track.isAudiobook {
+                audiobookCount += 1
+            } else {
+                musicCount += 1
+            }
+        }
+        let stats = LibraryDomainStats(
+            musicCount: musicCount,
+            audiobookCount: audiobookCount,
+            podcastCount: podcastCount,
+            unplayedPodcastCount: unplayedPodcastCount,
+            videoCount: videoCount,
+            tracksByID: byID
+        )
+        cachedDomainStats = (version: libraryVersion, stats: stats)
+        return stats
     }
 
     public var allTracksList: [iPodTrack] {
@@ -1249,9 +1327,7 @@ public final class AppState: ObservableObject {
         selectedPodcastShow = nil
     }
 
-    private nonisolated static let importableAudioExtensions: Set<String> = [
-        "mp3", "m4a", "m4b", "aac", "wav", "aiff", "alac", "flac", "ogg", "oga", "opus", "wma", "cue"
-    ]
+    private nonisolated static let importableAudioExtensions: Set<String> = TrackImporter.supportedAudioExtensions.union(["cue"])
 
     private nonisolated static func isImportableAudio(_ url: URL) -> Bool {
         importableAudioExtensions.contains(url.pathExtension.lowercased())
@@ -1468,11 +1544,7 @@ public final class AppState: ObservableObject {
         guard var device = detector.selectedDevice, var library = device.library, !tracks.isEmpty else { return }
         let targetIDs = Set(tracks.map(\.id))
 
-        var artworkTIFF: Data? = nil
-        if let newArtworkImage {
-            artworkTIFF = newArtworkImage.tiffRepresentation
-        }
-        let newArtworkData = artworkTIFF.flatMap(Self.jpegData(fromImageData:))
+        let newArtworkData = newArtworkImage.flatMap { ImageProcessing.encodeJPEG(nsImage: $0, maxPixelSize: 1200, quality: 0.90) }
 
         var updatedMap: [UInt32: (original: iPodTrack, updated: iPodTrack)] = [:]
         for index in library.tracks.indices where targetIDs.contains(library.tracks[index].id) {
@@ -1599,12 +1671,15 @@ public final class AppState: ObservableObject {
     ) {
         guard var device = detector.selectedDevice, var library = device.library else { return }
 
-        var artworkTIFF: Data? = nil
+        let newArtworkData: Data?
         if let newArtworkImage {
             artworkCache.saveImage(newArtworkImage, for: updated)
-            artworkTIFF = newArtworkImage.tiffRepresentation
-        } else if removeArtwork {
-            artworkCache.removeImage(for: updated)
+            newArtworkData = ImageProcessing.encodeJPEG(nsImage: newArtworkImage, maxPixelSize: 1200, quality: 0.90)
+        } else {
+            newArtworkData = nil
+            if removeArtwork {
+                artworkCache.removeImage(for: updated)
+            }
         }
 
         if let idx = library.tracks.firstIndex(where: { $0.id == original.id }) {
@@ -1622,8 +1697,6 @@ public final class AppState: ObservableObject {
         }
         closeEditModal()
         closeEditVideoModal()
-
-        let newArtworkData = artworkTIFF.flatMap(Self.jpegData(fromImageData:))
 
         commitLibrary(
             device,
@@ -1947,6 +2020,79 @@ public final class AppState: ObservableObject {
         isConfirmDeleteTrackPresented = true
     }
 
+    public func confirmDeleteSelectedTracks() {
+        guard let library = detector.selectedDevice?.library else { return }
+        let ids = selectedTrackIDs.isEmpty ? (selectedTrackID.map { Set([$0]) } ?? []) : selectedTrackIDs
+        let targets = library.tracks.filter { ids.contains($0.id) }
+        guard !targets.isEmpty else { return }
+        if targets.count == 1, let single = targets.first {
+            confirmDeleteTrack(track: single)
+        } else {
+            tracksToDelete = targets
+            isConfirmDeleteTracksPresented = true
+        }
+    }
+
+    public func executeDeleteSelectedTracks() {
+        let pendingTracks = tracksToDelete
+        isConfirmDeleteTracksPresented = false
+        tracksToDelete = []
+        guard !pendingTracks.isEmpty, var device = detector.selectedDevice, var library = device.library else { return }
+
+        let idsToDelete = Set(pendingTracks.map(\.id))
+        if let currentID = player.currentTrack?.id, idsToDelete.contains(currentID) {
+            player.stop()
+        }
+        if let previewID = previewVideoTrack?.id, idsToDelete.contains(previewID) {
+            stopVideoPreview()
+        }
+        closeEditModal()
+        closeBatchEditModal()
+
+        library.tracks.removeAll(where: { idsToDelete.contains($0.id) })
+        for i in library.playlists.indices {
+            library.playlists[i].trackIDs.removeAll(where: { idsToDelete.contains($0) })
+        }
+        device.library = library
+        detector.selectedDevice = device
+        if let playlistID = selectedPlaylist?.id, let refreshed = library.playlists.first(where: { $0.id == playlistID }) {
+            selectedPlaylist = refreshed
+        }
+        selectedTrackIDs.subtract(idsToDelete)
+        if let currentSel = selectedTrackID, idsToDelete.contains(currentSel) {
+            selectedTrackID = selectedTrackIDs.first
+        }
+
+        let isPT = loc.language == .portuguese
+        let count = pendingTracks.count
+        let mountPath = device.mountPath
+        isSyncing = true
+        let outcomeTask = enqueueLibraryWrite(device) { workingDevice in
+            for track in pendingTracks {
+                if let fileURL = AudioPlayerService.resolveFilePath(ipodPath: track.ipodPath, mountPath: mountPath) {
+                    try? FileManager.default.removeItem(at: fileURL)
+                }
+            }
+            try TrackImporter.syncLibrary(device: &workingDevice, onProgress: nil)
+        }
+        Task { @MainActor [weak self] in
+            let result = await outcomeTask.value
+            guard let self else { return }
+            self.isSyncing = false
+            switch result {
+            case .success(let synced):
+                if self.detector.selectedDevice?.mountPath == synced.mountPath {
+                    self.detector.selectedDevice = synced
+                }
+                self.alertMessage = isPT
+                    ? "\(count) faixas removidas do iPod com sucesso."
+                    : "\(count) tracks deleted from iPod."
+            case .failure(let error):
+                self.alertMessage = self.loc.tr(.deleteSongError(error.localizedDescription))
+            }
+        }
+    }
+
     public func executeDeleteTrack() {
         let pendingTrack = trackToDelete
         isConfirmDeleteTrackPresented = false
@@ -2019,6 +2165,239 @@ public final class AppState: ObservableObject {
         isNewPlaylistModalPresented = false
 
         commitLibrary(device, success: .playlistCreatedSuccess(trimmed), failure: { .createPlaylistError($0) })
+    }
+
+    // MARK: - Smart Folder Sync & M3U Playlists
+
+    public func executeFolderSync(plan: FolderSyncPlan, removeExtraTracks: Bool) {
+        guard var device = detector.selectedDevice, var library = device.library else { return }
+        let isPT = loc.language == .portuguese
+
+        // Optionally prune extra tracks not in the folder first
+        if removeExtraTracks && !plan.extraTracksOnDevice.isEmpty {
+            let removeIDs = Set(plan.extraTracksOnDevice.map(\.id))
+            library.tracks.removeAll { removeIDs.contains($0.id) }
+            for i in library.playlists.indices {
+                library.playlists[i].trackIDs.removeAll { removeIDs.contains($0) }
+            }
+            device.library = library
+            detector.selectedDevice = device
+
+            let mountPath = device.mountPath
+            let extraTracks = plan.extraTracksOnDevice
+            let pruneOutcome = enqueueLibraryWrite(device) { workingDevice in
+                for track in extraTracks {
+                    if let fileURL = AudioPlayerService.resolveFilePath(ipodPath: track.ipodPath, mountPath: mountPath) {
+                        try? FileManager.default.removeItem(at: fileURL)
+                    }
+                }
+                try TrackImporter.syncLibrary(device: &workingDevice, onProgress: nil)
+            }
+
+            if plan.filesToAdd.isEmpty {
+                isSyncing = true
+                Task { @MainActor [weak self] in
+                    let result = await pruneOutcome.value
+                    guard let self else { return }
+                    self.isSyncing = false
+                    switch result {
+                    case .success(let synced):
+                        if self.detector.selectedDevice?.mountPath == synced.mountPath {
+                            self.detector.selectedDevice = synced
+                        }
+                        self.alertMessage = isPT
+                            ? "Sincronização concluída: \(extraTracks.count) faixas extras removidas."
+                            : "Folder sync complete: \(extraTracks.count) extra tracks removed."
+                    case .failure(let error):
+                        self.alertMessage = error.localizedDescription
+                    }
+                }
+                return
+            }
+        }
+
+        if !plan.filesToAdd.isEmpty {
+            pendingImportURLs = plan.filesToAdd
+            duplicateCountInPending = 0
+            performConfirmedImport()
+        } else {
+            alertMessage = isPT
+                ? "Tudo já está sincronizado (\(plan.alreadySyncedCount) faixas)."
+                : "Everything is already in sync (\(plan.alreadySyncedCount) tracks)."
+        }
+    }
+
+    public func importM3UPlaylistFromMac() {
+        guard let device = detector.selectedDevice, let library = device.library else { return }
+        let isPT = loc.language == .portuguese
+
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = [.m3uPlaylist]
+        panel.prompt = isPT ? "Importar Playlist" : "Import Playlist"
+
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+
+        do {
+            let parsed = try PlaylistM3UService.parseM3U(from: url)
+            let result = PlaylistM3UService.matchEntries(parsed.entries, against: library.tracks)
+
+            guard !result.matchedIDs.isEmpty else {
+                alertMessage = isPT
+                    ? "Nenhuma faixa da playlist '\(parsed.name)' foi encontrada no iPod."
+                    : "No tracks from playlist '\(parsed.name)' were found on the iPod."
+                return
+            }
+
+            var updatedDevice = device
+            var updatedLibrary = library
+            let newPlaylist = iPodPlaylist(
+                id: Self.nextPlaylistID(in: updatedLibrary.playlists),
+                name: parsed.name,
+                isMaster: false,
+                trackIDs: result.matchedIDs,
+                isVideo: false
+            )
+            updatedLibrary.playlists.append(newPlaylist)
+            updatedDevice.library = updatedLibrary
+            detector.selectedDevice = updatedDevice
+            selectedPlaylist = newPlaylist
+            selectedPlaylistTypeFilter = .music
+            selectedTab = .playlists
+
+            commitLibrary(updatedDevice, success: .playlistCreatedSuccess(parsed.name), failure: { .createPlaylistError($0) })
+            if result.unmatchedCount > 0 {
+                alertMessage = isPT
+                    ? "Playlist '\(parsed.name)' importada com \(result.matchedIDs.count) faixas (\(result.unmatchedCount) não encontradas no iPod)."
+                    : "Imported '\(parsed.name)' with \(result.matchedIDs.count) tracks (\(result.unmatchedCount) not found on iPod)."
+            }
+        } catch {
+            alertMessage = isPT
+                ? "Erro ao ler arquivo M3U: \(error.localizedDescription)"
+                : "Failed to read M3U file: \(error.localizedDescription)"
+        }
+    }
+
+    public func exportPlaylistToM3U(playlist: iPodPlaylist) {
+        guard let tracks = detector.selectedDevice?.library?.tracks else { return }
+        let isPT = loc.language == .portuguese
+
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "\(playlist.name).m3u8"
+        panel.prompt = isPT ? "Exportar M3U8" : "Export M3U8"
+
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+
+        do {
+            try PlaylistM3UService.exportM3U8(playlist: playlist, tracks: tracks, to: url)
+            alertMessage = isPT
+                ? "Playlist '\(playlist.name)' exportada para \(url.lastPathComponent)!"
+                : "Playlist '\(playlist.name)' exported to \(url.lastPathComponent)!"
+        } catch {
+            alertMessage = isPT
+                ? "Falha ao exportar M3U8: \(error.localizedDescription)"
+                : "Failed to export M3U8: \(error.localizedDescription)"
+        }
+    }
+
+    // MARK: - Batch Online Lyrics Lookup (LRCLIB)
+
+    public func fetchMissingLyricsInBatch() {
+        guard let device = detector.selectedDevice,
+              let library = device.library,
+              !isSyncing,
+              !isConvertingAudio else {
+            return
+        }
+
+        let isPT = loc.language == .portuguese
+        let targets = library.tracks.filter { !$0.isVideo && !$0.isPodcast && !$0.isAudiobook && !$0.hasLyrics }
+        guard !targets.isEmpty else {
+            alertMessage = isPT ? "Todas as músicas já possuem letras!" : "All songs already have lyrics!"
+            return
+        }
+
+        let mountPath = device.mountPath
+        isSyncing = true
+        beginBackgroundActivity(.deviceSync)
+        activeBackgroundTask = BackgroundSyncTask(
+            title: isPT ? "Buscando Letras (LRCLIB)…" : "Fetching Lyrics (LRCLIB)…",
+            detail: isPT ? "Consultando letras ausentes…" : "Looking up missing lyrics…",
+            progress: 0.0,
+            mediaDomain: .music,
+            isCancellable: true
+        )
+
+        let onProgress: @Sendable (Double, String) -> Void = { [weak self] progress, detail in
+            Task { @MainActor [weak self] in
+                self?.updateActiveBackgroundTask(progress: progress, detail: detail)
+            }
+        }
+
+        let lyricsTask = Task.detached(priority: .utility) { () -> Set<UInt32> in
+            var updatedIDs = Set<UInt32>()
+            let total = targets.count
+            for (idx, track) in targets.enumerated() {
+                if Task.isCancelled { break }
+                onProgress(Double(idx) / Double(total) * 0.92, "(\(idx + 1)/\(total)) \(track.title)")
+                if let lyrics = await OnlineLyricsService.fetchLyrics(
+                    title: track.title,
+                    artist: track.artist,
+                    album: track.album,
+                    durationSeconds: track.durationMs / 1000
+                ),
+                   let fileURL = AudioPlayerService.resolveFilePath(ipodPath: track.ipodPath, mountPath: mountPath) {
+                    if (try? LyricsService.writeLyrics(lyrics, to: fileURL)) != nil {
+                        updatedIDs.insert(track.id)
+                    }
+                }
+            }
+            return updatedIDs
+        }
+
+        conversionTask = Task { @MainActor [weak self] in
+            let updatedIDs = await withTaskCancellationHandler {
+                await lyricsTask.value
+            } onCancel: {
+                lyricsTask.cancel()
+            }
+
+            let wasCancelled = Task.isCancelled
+            guard let self else { return }
+
+            if !updatedIDs.isEmpty,
+               var workingDevice = self.detector.selectedDevice,
+               workingDevice.mountPath == mountPath,
+               var currentLibrary = workingDevice.library {
+                for idx in currentLibrary.tracks.indices {
+                    if updatedIDs.contains(currentLibrary.tracks[idx].id) {
+                        currentLibrary.tracks[idx].hasLyrics = true
+                    }
+                }
+                workingDevice.library = currentLibrary
+                let outcome = await self.enqueueLibraryWrite(workingDevice) {
+                    try TrackImporter.syncLibrary(device: &$0, onProgress: nil)
+                }.value
+                if case .success(let synced) = outcome, self.detector.selectedDevice?.mountPath == synced.mountPath {
+                    self.detector.selectedDevice = synced
+                }
+            }
+
+            self.conversionTask = nil
+            self.isSyncing = false
+            self.activeBackgroundTask = nil
+            self.endBackgroundActivity(.deviceSync)
+
+            if wasCancelled {
+                self.alertMessage = isPT ? "Busca de letras cancelada." : "Lyrics lookup cancelled."
+            } else {
+                self.alertMessage = isPT
+                    ? "Letras embutidas em \(updatedIDs.count) de \(targets.count) músicas!"
+                    : "Embedded lyrics into \(updatedIDs.count) of \(targets.count) songs!"
+            }
+        }
     }
 
     public func savePlaylistEdit(
@@ -2232,9 +2611,20 @@ public final class AppState: ObservableObject {
         convertAudioStatusText = loc.language == .portuguese ? "Conversão cancelada." : "Conversion cancelled."
     }
 
-    public func selectTrack(_ id: UInt32, toggle: Bool = false) {
-        if toggle {
+    public func selectTrack(_ id: UInt32, toggle: Bool = false, range: Bool = false, in orderedTracks: [iPodTrack] = []) {
+        if range, let anchor = selectedTrackID, !orderedTracks.isEmpty,
+           let startIdx = orderedTracks.firstIndex(where: { $0.id == anchor }),
+           let endIdx = orderedTracks.firstIndex(where: { $0.id == id }) {
+            let lower = min(startIdx, endIdx)
+            let upper = max(startIdx, endIdx)
+            for idx in lower...upper {
+                selectedTrackIDs.insert(orderedTracks[idx].id)
+            }
+            selectedTrackID = id
+        } else if toggle {
             toggleTrackSelection(id)
+        } else if selectedTrackIDs.count == 1 && selectedTrackIDs.contains(id) {
+            clearTrackSelection()
         } else {
             selectedTrackIDs = [id]
             selectedTrackID = id
@@ -2254,7 +2644,8 @@ public final class AppState: ObservableObject {
     }
 
     public func selectAllTracks() {
-        let all = allTracksList.map(\.id)
+        let visible = currentDisplayedTracks
+        let all = (visible.isEmpty ? allTracksList : visible).map(\.id)
         selectedTrackIDs = Set(all)
         selectedTrackID = all.first
     }
@@ -2269,7 +2660,12 @@ public final class AppState: ObservableObject {
         player.play(track: track, inQueue: inQueue.isEmpty ? currentDisplayedTracks : inQueue, mountPath: mountPath)
     }
 
-    public func startAudioConversion(scope: ConvertScope, profile: AudioProfile, targetIDs: Set<UInt32>? = nil) {
+    public func startAudioConversion(
+        scope: ConvertScope,
+        profile: AudioProfile,
+        targetIDs: Set<UInt32>? = nil,
+        skipAlreadyCompatible: Bool = true
+    ) {
         guard let device = detector.selectedDevice,
               let library = device.library,
               !library.tracks.isEmpty,
@@ -2277,19 +2673,37 @@ public final class AppState: ObservableObject {
             return
         }
 
-        let targets: [iPodTrack]
+        let candidates: [iPodTrack]
         switch scope {
         case .selected:
             let ids = targetIDs ?? (selectedTrackIDs.isEmpty ? (selectedTrackID.map { Set([$0]) } ?? []) : selectedTrackIDs)
-            targets = library.tracks.filter { ids.contains($0.id) }
+            candidates = library.tracks.filter { ids.contains($0.id) && !$0.isVideo }
         case .incompatibleOnly:
-            targets = library.tracks.filter { AudioConverterService.needsConversion(track: $0, for: device) }
+            candidates = library.tracks.filter { !$0.isVideo && AudioConverterService.needsConversion(track: $0, for: device) }
         case .all:
-            targets = library.tracks.filter { !$0.isVideo }
+            candidates = library.tracks.filter { !$0.isVideo }
+        }
+
+        let targets: [iPodTrack]
+        let skippedCount: Int
+        if skipAlreadyCompatible && scope != .incompatibleOnly {
+            targets = candidates.filter {
+                !AudioConverterService.isAlreadyMatchingProfile(track: $0, targetProfile: profile, for: device)
+            }
+            skippedCount = candidates.count - targets.count
+        } else {
+            targets = candidates
+            skippedCount = 0
         }
 
         guard !targets.isEmpty else {
-            alertMessage = loc.language == .portuguese ? "Nenhuma música selecionada para conversão." : "No songs selected for conversion."
+            if skippedCount > 0 {
+                alertMessage = loc.language == .portuguese
+                    ? "Todas as \(skippedCount) músicas já estão no formato \(profile.name)!"
+                    : "All \(skippedCount) songs already match \(profile.name)!"
+            } else {
+                alertMessage = loc.language == .portuguese ? "Nenhuma música selecionada para conversão." : "No songs selected for conversion."
+            }
             return
         }
 
@@ -2385,6 +2799,7 @@ public final class AppState: ObservableObject {
             let wasCancelled = Task.isCancelled
             guard let self else { return }
 
+            var syncError: Error?
             let convertedCount = updatedByID.count
             if convertedCount > 0,
                var workingDevice = self.detector.selectedDevice,
@@ -2407,8 +2822,13 @@ public final class AppState: ObservableObject {
                 let outcome = await self.enqueueLibraryWrite(workingDevice) {
                     try TrackImporter.syncLibrary(device: &$0, onProgress: nil)
                 }.value
-                if case .success(let synced) = outcome, self.detector.selectedDevice?.mountPath == synced.mountPath {
-                    self.detector.selectedDevice = synced
+                switch outcome {
+                case .success(let synced):
+                    if self.detector.selectedDevice?.mountPath == synced.mountPath {
+                        self.detector.selectedDevice = synced
+                    }
+                case .failure(let error):
+                    syncError = error
                 }
             }
 
@@ -2426,14 +2846,196 @@ public final class AppState: ObservableObject {
             self.convertAudioProgress = 1.0
             self.isConvertModalPresented = false
 
-            if failedCount > 0 {
+            if let syncError {
+                self.alertMessage = isPT
+                    ? "Conversão concluída, mas falhou ao salvar iTunesDB: \(syncError.localizedDescription)"
+                    : "Conversion finished, but failed to save iTunesDB: \(syncError.localizedDescription)"
+            } else if failedCount > 0 {
                 self.alertMessage = isPT
                     ? "\(convertedCount) músicas convertidas para \(profile.name) (\(failedCount) falhas)."
                     : "\(convertedCount) songs converted to \(profile.name) (\(failedCount) failed)."
+            } else if skippedCount > 0 {
+                self.alertMessage = isPT
+                    ? "\(convertedCount) músicas convertidas para \(profile.name) (\(skippedCount) já compatíveis puladas)."
+                    : "\(convertedCount) songs converted to \(profile.name) (\(skippedCount) already compatible skipped)."
             } else {
                 self.alertMessage = isPT
-                    ? "\(convertedCount) músicas convertidas e calibradas com sucesso para \(profile.name)!"
-                    : "\(convertedCount) songs converted and calibrated to \(profile.name)!"
+                    ? "\(convertedCount) músicas convertidas com sucesso para \(profile.name)!"
+                    : "\(convertedCount) songs converted to \(profile.name)!"
+            }
+        }
+    }
+
+    /// Resets `volumeAdjustment` to neutral (0%) and recalculates standard Apple Sound Check (-16 LUFS)
+    /// across all audio tracks on the connected iPod (either Track Gain or Album Gain) without modifying any audio files.
+    public func recalibrateLibraryVolume(mode: LoudnessAnalyzer.NormalizationMode = .trackGain) {
+        guard let device = detector.selectedDevice,
+              let library = device.library,
+              !isSyncing,
+              !isConvertingAudio else {
+            return
+        }
+
+        let audioTracks = library.tracks.filter { !$0.isVideo }
+        guard !audioTracks.isEmpty else { return }
+
+        let isPT = loc.language == .portuguese
+        let modeLabel = mode == .albumGain
+            ? (isPT ? "Album Gain" : "Album Gain")
+            : (isPT ? "Track Gain" : "Track Gain")
+        let mountPath = device.mountPath
+        isSyncing = true
+        beginBackgroundActivity(.deviceSync)
+        activeBackgroundTask = BackgroundSyncTask(
+            title: isPT ? "Recalibrando Volume (\(modeLabel))…" : "Recalibrating Volume (\(modeLabel))…",
+            detail: isPT ? "Analisando loudness das faixas…" : "Analyzing track loudness…",
+            progress: 0.0,
+            mediaDomain: .music,
+            isCancellable: true
+        )
+
+        let onProgress: @Sendable (Double, String) -> Void = { [weak self] progress, detail in
+            Task { @MainActor [weak self] in
+                self?.updateActiveBackgroundTask(progress: progress, detail: detail)
+            }
+        }
+
+        let recalibrationTask = Task.detached(priority: .userInitiated) { () -> [UInt32: (soundCheck: UInt32, volumeAdjustment: Int)] in
+            let total = audioTracks.count
+            let maxConcurrency = min(max(2, ProcessInfo.processInfo.activeProcessorCount / 2), 4)
+
+            let measurementsByID: [UInt32: LoudnessAnalyzer.Measurement] = await withTaskGroup(of: (UInt32, String, LoudnessAnalyzer.Measurement?).self) { group in
+                var measured: [UInt32: LoudnessAnalyzer.Measurement] = [:]
+                measured.reserveCapacity(total)
+                var nextIndex = 0
+                var completed = 0
+
+                func enqueueNext() {
+                    guard nextIndex < total, !Task.isCancelled else { return }
+                    let track = audioTracks[nextIndex]
+                    nextIndex += 1
+                    group.addTask {
+                        if let fileURL = AudioPlayerService.resolveFilePath(ipodPath: track.ipodPath, mountPath: mountPath),
+                           let m = try? LoudnessAnalyzer.measure(fileAt: fileURL) {
+                            return (track.id, track.title, m)
+                        }
+                        return (track.id, track.title, nil)
+                    }
+                }
+
+                for _ in 0..<min(maxConcurrency, total) {
+                    enqueueNext()
+                }
+
+                while let (trackID, title, measurement) = await group.next() {
+                    if Task.isCancelled {
+                        group.cancelAll()
+                        break
+                    }
+                    completed += 1
+                    if let measurement {
+                        measured[trackID] = measurement
+                    }
+                    onProgress(
+                        Double(completed) / Double(total) * 0.90,
+                        "(\(completed)/\(total)) \(title)"
+                    )
+                    enqueueNext()
+                }
+
+                return measured
+            }
+
+            var results: [UInt32: (soundCheck: UInt32, volumeAdjustment: Int)] = [:]
+            results.reserveCapacity(total)
+
+            if mode == .albumGain {
+                var albumGroups: [String: [iPodTrack]] = [:]
+                for track in audioTracks {
+                    let albumName = track.album.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                    let artistName = (track.albumArtist.isEmpty ? track.artist : track.albumArtist)
+                        .trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                    let key = albumName.isEmpty ? "single_\(track.id)" : "\(albumName)|\(artistName)"
+                    albumGroups[key, default: []].append(track)
+                }
+
+                for (_, tracksInAlbum) in albumGroups {
+                    let albumMeasurements = tracksInAlbum.compactMap { measurementsByID[$0.id] }
+                    let albumSC = albumMeasurements.isEmpty ? 1000 : LoudnessAnalyzer.albumSoundCheck(for: albumMeasurements)
+                    for track in tracksInAlbum {
+                        results[track.id] = (albumSC, LoudnessAnalyzer.defaultVolumeAdjustment)
+                    }
+                }
+            } else {
+                for track in audioTracks {
+                    if let m = measurementsByID[track.id] {
+                        results[track.id] = (LoudnessAnalyzer.soundCheck(for: m), LoudnessAnalyzer.defaultVolumeAdjustment)
+                    } else {
+                        results[track.id] = (track.soundCheck > 0 ? 1000 : 0, LoudnessAnalyzer.defaultVolumeAdjustment)
+                    }
+                }
+            }
+
+            return results
+        }
+
+        conversionTask = Task { @MainActor [weak self] in
+            let calibratedByID = await withTaskCancellationHandler {
+                await recalibrationTask.value
+            } onCancel: {
+                recalibrationTask.cancel()
+            }
+
+            let wasCancelled = Task.isCancelled
+            guard let self else { return }
+
+            var syncError: Error?
+            if !wasCancelled,
+               !calibratedByID.isEmpty,
+               var workingDevice = self.detector.selectedDevice,
+               workingDevice.mountPath == mountPath,
+               var currentLibrary = workingDevice.library {
+                for idx in currentLibrary.tracks.indices {
+                    if let cal = calibratedByID[currentLibrary.tracks[idx].id] {
+                        currentLibrary.tracks[idx].soundCheck = cal.soundCheck
+                        currentLibrary.tracks[idx].volumeAdjustment = cal.volumeAdjustment
+                    }
+                }
+                workingDevice.library = currentLibrary
+
+                self.updateActiveBackgroundTask(
+                    progress: 0.95,
+                    detail: isPT ? "Salvando iTunesDB…" : "Saving iTunesDB…"
+                )
+
+                let outcome = await self.enqueueLibraryWrite(workingDevice) {
+                    try TrackImporter.syncLibrary(device: &$0, onProgress: nil)
+                }.value
+                switch outcome {
+                case .success(let synced):
+                    if self.detector.selectedDevice?.mountPath == synced.mountPath {
+                        self.detector.selectedDevice = synced
+                    }
+                case .failure(let error):
+                    syncError = error
+                }
+            }
+
+            self.conversionTask = nil
+            self.isSyncing = false
+            self.activeBackgroundTask = nil
+            self.endBackgroundActivity(.deviceSync)
+
+            if wasCancelled {
+                self.alertMessage = isPT ? "Recalibração de volume cancelada." : "Volume recalibration cancelled."
+            } else if let syncError {
+                self.alertMessage = isPT
+                    ? "Falha ao salvar iTunesDB: \(syncError.localizedDescription)"
+                    : "Failed to save iTunesDB: \(syncError.localizedDescription)"
+            } else {
+                self.alertMessage = isPT
+                    ? "Volume normalizado (0%) e Sound Check recalculado em \(calibratedByID.count) faixas!"
+                    : "Volume reset to 0% and Sound Check recalibrated for \(calibratedByID.count) tracks!"
             }
         }
     }
@@ -2690,13 +3292,15 @@ public final class AppState: ObservableObject {
     }
 
     public func selectAllDuplicates(select: Bool) {
-        for groupIndex in duplicateGroups.indices {
-            for itemIndex in duplicateGroups[groupIndex].items.indices {
-                if !duplicateGroups[groupIndex].items[itemIndex].isKeeper {
-                    duplicateGroups[groupIndex].items[itemIndex].isSelectedForRemoval = select
+        var updated = duplicateGroups
+        for groupIndex in updated.indices {
+            for itemIndex in updated[groupIndex].items.indices {
+                if !updated[groupIndex].items[itemIndex].isKeeper {
+                    updated[groupIndex].items[itemIndex].isSelectedForRemoval = select
                 }
             }
         }
+        duplicateGroups = updated
     }
 
     public func confirmExecuteDuplicateRemoval() {
@@ -2709,11 +3313,12 @@ public final class AppState: ObservableObject {
         guard let device = detector.selectedDevice, totalDuplicatesSelectedCount > 0, !isRemovingDuplicates else { return }
 
         isRemovingDuplicates = true
+        isSyncing = true
         duplicateRemovalProgress = 0.0
         duplicateRemovalStatusText = loc.tr(.cleaningDuplicates)
         beginBackgroundActivity(.duplicateClean)
 
-        var deviceSnapshot = device
+        let deviceSnapshot = device
         let groupsToClean = duplicateGroups
 
         var tracksToRemove: [iPodTrack] = []
@@ -2728,43 +3333,49 @@ public final class AppState: ObservableObject {
             player.stop()
         }
 
-        if var library = deviceSnapshot.library {
-            library.tracks.removeAll(where: { trackIDsToRemove.contains($0.id) })
-            for i in library.playlists.indices {
-                library.playlists[i].trackIDs.removeAll(where: { trackIDsToRemove.contains($0) })
-            }
-            deviceSnapshot.library = library
-            detector.selectedDevice = deviceSnapshot
-            if let playlistID = selectedPlaylist?.id, let refreshed = library.playlists.first(where: { $0.id == playlistID }) {
-                selectedPlaylist = refreshed
-            }
-            selectedTrackIDs.subtract(trackIDsToRemove)
-            if let selID = selectedTrackID, trackIDsToRemove.contains(selID) {
-                selectedTrackID = selectedTrackIDs.first
-            }
-        }
-
         let totalCount = tracksToRemove.count
         let totalFreed = tracksToRemove.reduce(Int64(0)) { $0 + Int64($1.fileSize) }
         let freedFormatted = ByteCountFormatter.string(fromByteCount: totalFreed, countStyle: .file)
 
-        commitLibrary(
-            deviceSnapshot,
-            success: .cleaningDuplicatesSuccess(totalCount, freedFormatted),
-            failure: { .deleteSongError($0) }
-        ) { device in
-            _ = try DuplicateDetectorService.removeDuplicates(groups: groupsToClean, device: &device)
+        let write = enqueueLibraryWrite(deviceSnapshot) { dev in
+            _ = try DuplicateDetectorService.removeDuplicates(groups: groupsToClean, device: &dev)
         }
 
-        isRemovingDuplicates = false
-        duplicateRemovalResult = DuplicateRemovalResult(
-            removedTrackCount: totalCount,
-            freedBytes: totalFreed,
-            failedTracks: []
-        )
-        duplicateGroups.removeAll(where: { group in
-            group.duplicatesMarkedForRemoval.isEmpty || group.items.allSatisfy { trackIDsToRemove.contains($0.id) || $0.isKeeper }
-        })
+        Task { @MainActor [weak self] in
+            let outcome = await write.value
+            guard let self else { return }
+            self.isRemovingDuplicates = false
+            if self.pendingIndicatorCommits == 0 && !self.isImporting && !self.isConvertingAudio {
+                self.isSyncing = false
+            }
+            self.endBackgroundActivity(.duplicateClean)
+
+            switch outcome {
+            case .success(let committed):
+                if self.detector.selectedDevice?.mountPath == committed.mountPath {
+                    self.detector.selectedDevice = committed
+                    if let playlistID = self.selectedPlaylist?.id,
+                       let refreshed = committed.library?.playlists.first(where: { $0.id == playlistID }) {
+                        self.selectedPlaylist = refreshed
+                    }
+                }
+                self.selectedTrackIDs.subtract(trackIDsToRemove)
+                if let selID = self.selectedTrackID, trackIDsToRemove.contains(selID) {
+                    self.selectedTrackID = self.selectedTrackIDs.first
+                }
+                self.duplicateRemovalResult = DuplicateRemovalResult(
+                    removedTrackCount: totalCount,
+                    freedBytes: totalFreed,
+                    failedTracks: []
+                )
+                self.duplicateGroups.removeAll(where: { group in
+                    group.duplicatesMarkedForRemoval.isEmpty || group.items.allSatisfy { trackIDsToRemove.contains($0.id) || $0.isKeeper }
+                })
+                self.alertMessage = self.loc.tr(.cleaningDuplicatesSuccess(totalCount, freedFormatted))
+            case .failure(let error):
+                self.alertMessage = self.loc.tr(.deleteSongError(error.localizedDescription))
+            }
+        }
     }
 
     // MARK: - S.M.A.R.T. HDD / Flash Inspector
@@ -3039,20 +3650,29 @@ public final class AppState: ObservableObject {
     public func executeDeleteOrphanedFiles() {
         isConfirmDeleteOrphanedFilesPresented = false
         let selected = orphanedFiles.filter(\.isSelected)
-        guard var device = detector.selectedDevice, !selected.isEmpty else { return }
+        guard let device = detector.selectedDevice, !selected.isEmpty, !isProcessingOrphanedFiles else { return }
         let isPT = loc.language == .portuguese
+        isProcessingOrphanedFiles = true
 
-        let result = OrphanedFilesService.deleteOrphanedFiles(selected, from: &device)
-        let deletedIDs = Set(selected.map(\.id))
-        orphanedFiles.removeAll { deletedIDs.contains($0.id) }
-        detector.selectedDevice = device
-        if orphanedFiles.isEmpty {
-            isOrphanedFilesModalPresented = false
+        Task { [weak self] in
+            let (updatedDevice, result) = await Task.detached(priority: .userInitiated) {
+                var workingDevice = device
+                let res = OrphanedFilesService.deleteOrphanedFiles(selected, from: &workingDevice)
+                return (workingDevice, res)
+            }.value
+            guard let self else { return }
+            self.isProcessingOrphanedFiles = false
+            let deletedIDs = Set(selected.map(\.id))
+            self.orphanedFiles.removeAll { deletedIDs.contains($0.id) }
+            self.detector.selectedDevice = updatedDevice
+            if self.orphanedFiles.isEmpty {
+                self.isOrphanedFilesModalPresented = false
+            }
+            let formattedSpace = ByteCountFormatter.string(fromByteCount: result.freedBytes, countStyle: .file)
+            self.alertMessage = isPT
+                ? "\(result.deletedCount) arquivo(s) órfão(s) removido(s) (\(formattedSpace) liberados)!"
+                : "\(result.deletedCount) orphaned file(s) deleted (\(formattedSpace) freed)!"
         }
-        let formattedSpace = ByteCountFormatter.string(fromByteCount: result.freedBytes, countStyle: .file)
-        alertMessage = isPT
-            ? "\(result.deletedCount) arquivo(s) órfão(s) removido(s) (\(formattedSpace) liberados)!"
-            : "\(result.deletedCount) orphaned file(s) deleted (\(formattedSpace) freed)!"
     }
 }
 

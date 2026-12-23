@@ -3,28 +3,25 @@ import AVFoundation
 import Accelerate
 
 /// Measures programme loudness (ITU-R BS.1770-4 / EBU R128 integrated loudness) and converts it
-/// into the iTunesDB *Sound Check* (`0x4C`) and hardware DAC *Volume Adjustment* (`0x40`) values
-/// that the iPod firmware uses to normalize playback volume and guarantee full mute at volume 0.
-///
-/// Modern masters are often mastered around -5…-14 LUFS (`0 dBFS` brickwalled). Without normalization,
-/// the iPod Classic DAC (Cirrus Logic CS42L55 / Wolfson WM8758) plays them at full digital scale,
-/// causing audio bleed even when the Click Wheel volume slider is set to zero.
+/// into the standard iTunesDB *Sound Check* (`0x4C`) metadata value (`-16 LUFS` Apple reference)
+/// while keeping hardware DAC *Volume Adjustment* (`0x40`) neutral (`0`) just like Apple iTunes / Music.app.
 public enum LoudnessAnalyzer {
 
-    /// ReplayGain 2.0 / Apple Sound Check reference level (≈ 89 dB SPL). Tracks louder than this are attenuated.
-    public static let referenceLoudness: Double = -18.0
-    /// Target digital loudness for transcoded files so hot masters do not clip the iPod DAC or bleed at volume 0.
-    public static let conversionTargetLoudness: Double = -18.0
-    public static let maxAttenuationDB: Double = -24.0
-    public static let maxBoostDB: Double = 12.0
+    /// Official Apple Sound Check / Apple Music reference loudness level (-16.0 LUFS).
+    public static let referenceLoudness: Double = -16.0
+    /// Target loudness when optional PCM normalization is explicitly requested during conversion.
+    public static let conversionTargetLoudness: Double = -14.0
+    public static let maxAttenuationDB: Double = -18.0
+    public static let maxBoostDB: Double = 9.0
 
-    /// Minimum negative `mhit.volumeAdjustment` (`0x40`) offset required to push the iPod Classic
-    /// Click Wheel `volume = 0` step (`~ -56 dB`) below the CS42L55 / WM8758 hardware mute floor (`-64 dB`).
-    /// `-205` corresponds to `-80%` on the `-255...+255` iTunes Volume Adjust scale (~ `-16 dB` DAC offset).
-    public static let hardwareZeroMuteFloorAdjustment: Int = -205
-    /// Baseline `mhit.soundCheck` (`0x4C`) value (`-10 dB` = `10000`) applied alongside `volumeAdjustment`
-    /// so that iPods with Settings ▸ Sound Check enabled also attenuate the DAC floor at volume 0.
-    public static let hardwareZeroMuteMinSoundCheck: UInt32 = 10_000
+    /// Neutral `mhit.volumeAdjustment` (`0x40`, range `-255...+255`, 0 = 0% unmodified).
+    /// Matches Apple iTunes/Music.app so the iPod's volume curve stays full-range and natural.
+    public static let defaultVolumeAdjustment: Int = 0
+
+    public enum NormalizationMode: String, CaseIterable, Sendable {
+        case trackGain
+        case albumGain
+    }
 
     public struct Measurement: Sendable, Equatable {
         public let integratedLUFS: Double
@@ -50,77 +47,58 @@ public enum LoudnessAnalyzer {
         return -10.0 * log10(Double(value) / 1000.0)
     }
 
-    /// Gain (dB) to bring a measurement to the reference level without clipping when boosting.
+    /// Gain (dB) to bring a measurement to Apple's -16 LUFS reference level without clipping when boosting.
     public static func normalizationGain(for measurement: Measurement) -> Double {
+        guard measurement.integratedLUFS > -65.0 else { return 0.0 }
         var gain = referenceLoudness - measurement.integratedLUFS
         if gain > 0, measurement.samplePeak > 0 {
-            let headroom = -20.0 * log10(measurement.samplePeak)
+            let headroom = -20.0 * log10(measurement.samplePeak) - 0.5
             gain = min(gain, max(0, headroom))
         }
         return min(maxBoostDB, max(maxAttenuationDB, gain))
     }
 
-    /// Computes the iTunesDB `soundCheck` (`0x4C`) value for a measurement.
-    /// Clamped to `>= 1000` (no positive boost) so quiet tracks are never boosted above the volume-0 mute floor.
+    /// Computes the standard Apple iTunesDB `soundCheck` (`0x4C`) value for a measurement.
+    /// Applied non-destructively by the iPod only when Settings ▸ Sound Check is enabled.
     public static func soundCheck(for measurement: Measurement) -> UInt32 {
-        let gain = min(0.0, normalizationGain(for: measurement))
-        return max(1000, soundCheckValue(forGainDB: gain))
+        let gain = normalizationGain(for: measurement)
+        return soundCheckValue(forGainDB: gain)
     }
 
-    /// Maps normalization gain (dB) to the iPod's `mhit.volumeAdjustment` (`0x40`, range `-255...255`).
-    ///
-    /// Unlike `soundCheck` (`0x4C`), which is ignored when Sound Check is disabled in iPod settings or
-    /// bypassed on some ALAC firmware paths, `volumeAdjustment` (`0x40`) is unconditionally applied by
-    /// the iPod firmware to the hardware DAC attenuation register and shifts Click Wheel position `0`
-    /// into the hardware mute floor.
-    public static func volumeAdjustment(forGainDB gain: Double) -> Int {
-        guard gain.isFinite else { return hardwareZeroMuteFloorAdjustment }
-        let clampedGain = min(0.0, max(maxAttenuationDB, gain))
-        // Baseline -205 (-80%) guarantees volume=0 engages hardware mute; additional negative gain scales DAC attenuation.
-        let raw = Double(hardwareZeroMuteFloorAdjustment) + (clampedGain * 2.0)
-        return max(-248, min(hardwareZeroMuteFloorAdjustment, Int(raw.rounded())))
+    /// Computes a unified Album Gain `soundCheck` value across all tracks of an album,
+    /// preserving relative track-to-track dynamics while preventing clipping on the loudest peak.
+    public static func albumSoundCheck(for measurements: [Measurement]) -> UInt32 {
+        let valid = measurements.filter { $0.integratedLUFS > -65.0 }
+        guard !valid.isEmpty else { return 1000 }
+        let energies = valid.map { pow(10.0, ($0.integratedLUFS + 0.691) / 10.0) }
+        let meanEnergy = energies.reduce(0, +) / Double(energies.count)
+        let albumLUFS = meanEnergy > 0 ? (-0.691 + 10.0 * log10(meanEnergy)) : referenceLoudness
+        let maxPeak = valid.map(\.samplePeak).max() ?? 1.0
+        return soundCheck(for: Measurement(integratedLUFS: albumLUFS, samplePeak: maxPeak))
     }
 
-    /// Computes the iPod `mhit.volumeAdjustment` (`0x40`) for a loudness measurement.
-    public static func volumeAdjustment(for measurement: Measurement) -> Int {
-        volumeAdjustment(for: measurement, baselineFloor: hardwareZeroMuteFloorAdjustment)
-    }
-
-    /// Computes `mhit.volumeAdjustment` (`0x40`) using a customizable baseline floor (`-255...-128`).
-    public static func volumeAdjustment(for measurement: Measurement, baselineFloor: Int) -> Int {
-        let clampedFloor = max(-255, min(-100, baselineFloor))
-        guard measurement.integratedLUFS > -65.0 else { return clampedFloor }
-        let gain = min(0.0, max(maxAttenuationDB, normalizationGain(for: measurement)))
-        let raw = Double(clampedFloor) + (gain * 2.0)
-        return max(-255, min(clampedFloor, Int(raw.rounded())))
-    }
-
-    /// Computes the linear PCM attenuation (in dB, `<= 0`) to apply during audio conversion
-    /// so hot masters (`> -18.0 LUFS` or `0 dBFS` peaks) are normalized before encoding to ALAC/AAC/MP3.
+    /// Computes the optional linear PCM attenuation (in dB, `<= 0`) if the user explicitly enables
+    /// destructive loudness normalization during audio conversion.
     public static func targetConversionGainDB(for measurement: Measurement) -> Double {
         guard measurement.integratedLUFS > -65.0 else { return 0.0 }
         var gain = conversionTargetLoudness - measurement.integratedLUFS
-        if measurement.samplePeak > 0.89 {
-            let peakHeadroom = -20.0 * log10(measurement.samplePeak) - 1.0
+        if measurement.samplePeak > 0.94 {
+            let peakHeadroom = -20.0 * log10(measurement.samplePeak) - 0.5
             gain = min(gain, peakHeadroom)
         }
-        guard gain < -0.4 else { return 0.0 }
-        return max(-14.0, min(0.0, gain))
+        guard gain < -0.5 else { return 0.0 }
+        return max(-10.0, min(0.0, gain))
     }
 
-    /// Decodes the file and returns both `(soundCheck, volumeAdjustment)` for iTunesDB.
-    /// Ensures `soundCheck` is at least `hardwareZeroMuteMinSoundCheck` (`10000`, `-10 dB`) so tracks that were
-    /// already normalized in PCM still engage the iPod's Sound Check floor at Click Wheel volume 0.
+    /// Decodes the file and returns standard Apple `(soundCheck, volumeAdjustment: 0)` for iTunesDB.
     /// Blocking: call from a background task, never from the main actor.
     public static func analyzeTrackVolume(
-        forFileAt url: URL,
-        baselineFloor: Int = hardwareZeroMuteFloorAdjustment
+        forFileAt url: URL
     ) -> (soundCheck: UInt32, volumeAdjustment: Int)? {
         guard let measurement = try? measure(fileAt: url) else { return nil }
-        let rawSoundCheck = soundCheck(for: measurement)
         return (
-            soundCheck: max(hardwareZeroMuteMinSoundCheck, rawSoundCheck),
-            volumeAdjustment: volumeAdjustment(for: measurement, baselineFloor: baselineFloor)
+            soundCheck: soundCheck(for: measurement),
+            volumeAdjustment: defaultVolumeAdjustment
         )
     }
 

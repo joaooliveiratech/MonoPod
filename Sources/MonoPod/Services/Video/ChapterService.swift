@@ -43,11 +43,10 @@ public enum ChapterService {
         return chapters
     }
 
-    /// Generates standard FFMETADATA1 file content for injecting chapters via FFmpeg
     public static func generateFFMetadata(chapters: [VideoChapter], title: String = "") -> String {
         var lines = [
             ";FFMETADATA1",
-            "title=\(title)"
+            "title=\(escapeFFMetadata(title))"
         ]
 
         for chapter in chapters {
@@ -59,10 +58,19 @@ public enum ChapterService {
             lines.append("TIMEBASE=1/1000")
             lines.append("START=\(startMs)")
             lines.append("END=\(endMs)")
-            lines.append("title=\(chapter.title)")
+            lines.append("title=\(escapeFFMetadata(chapter.title))")
         }
 
         return lines.joined(separator: "\n") + "\n"
+    }
+
+    private static func escapeFFMetadata(_ value: String) -> String {
+        value
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "=", with: "\\=")
+            .replacingOccurrences(of: ";", with: "\\;")
+            .replacingOccurrences(of: "#", with: "\\#")
+            .replacingOccurrences(of: "\n", with: "\\\n")
     }
 
     /// Parses text-based chapter markers (e.g. '00:00:00 Intro\n00:05:00 Chapter 2')

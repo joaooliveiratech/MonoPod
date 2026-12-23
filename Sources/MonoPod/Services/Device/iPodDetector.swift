@@ -35,6 +35,10 @@ public final class iPodDetector: ObservableObject {
         scanVolumes()
     }
 
+    deinit {
+        volumesWatchSource?.cancel()
+    }
+
     private func startMonitoring() {
         let workspaceCenter = NSWorkspace.shared.notificationCenter
 
@@ -121,24 +125,48 @@ public final class iPodDetector: ObservableObject {
         }
     }
 
-    /// Refreshes disk capacity metrics (`totalSpaceBytes` and `freeSpaceBytes`) for the currently selected iPod.
+    /// Refreshes disk capacity metrics (`totalSpaceBytes` and `freeSpaceBytes`) for the currently selected iPod off the main thread.
     public func refreshSelectedDeviceStorage() {
-        guard var current = selectedDevice else { return }
-        let fileManager = FileManager.default
-        guard let attrs = try? fileManager.attributesOfFileSystem(forPath: current.mountPath.path) else { return }
-        if let total = (attrs[.systemSize] as? NSNumber)?.int64Value, total > 0 {
-            current.totalSpaceBytes = total
-        }
-        if let free = (attrs[.systemFreeSize] as? NSNumber)?.int64Value {
-            current.freeSpaceBytes = free
-        }
-        if current != selectedDevice {
-            selectedDevice = current
+        guard let current = selectedDevice else { return }
+        let mountPath = current.mountPath
+        Task { [weak self] in
+            let metrics: (total: Int64?, free: Int64?) = await Task.detached(priority: .utility) {
+                guard let attrs = try? FileManager.default.attributesOfFileSystem(forPath: mountPath.path) else {
+                    return (nil, nil)
+                }
+                let total = (attrs[.systemSize] as? NSNumber)?.int64Value
+                let free = (attrs[.systemFreeSize] as? NSNumber)?.int64Value
+                return (total, free)
+            }.value
+            guard let self, var selected = self.selectedDevice, Self.isSameMount(selected.mountPath, mountPath) else {
+                return
+            }
+            if let total = metrics.total, total > 0 {
+                selected.totalSpaceBytes = total
+            }
+            if let free = metrics.free {
+                selected.freeSpaceBytes = free
+            }
+            if selected != self.selectedDevice {
+                self.selectedDevice = selected
+            }
         }
     }
 
     private func applyScanResult(_ probed: [iPodDevice]) {
-        let foundDevices = probed.map(adoptingExistingState)
+        var foundDevices = probed.map(adoptingExistingState)
+
+        // Preserve any custom non-/Volumes folders explicitly opened by the user if still accessible.
+        let probedPaths = Set(foundDevices.map { $0.mountPath.standardizedFileURL.path })
+        for existing in connectedDevices {
+            let stdPath = existing.mountPath.standardizedFileURL.path
+            if !probedPaths.contains(stdPath),
+               !stdPath.hasPrefix("/Volumes/"),
+               FileManager.default.fileExists(atPath: existing.mountPath.appendingPathComponent("iPod_Control").path) {
+                foundDevices.append(existing)
+            }
+        }
+
         let mountPathsChanged = Set(connectedDevices.map(\.mountPath.path)) != Set(foundDevices.map(\.mountPath.path))
             || foundDevices.count != connectedDevices.count
         let metadataChanged = connectedDevices != foundDevices
@@ -181,6 +209,8 @@ public final class iPodDetector: ObservableObject {
             filesystemFormat: probed.filesystemFormat,
             totalSpaceBytes: probed.totalSpaceBytes > 0 ? probed.totalSpaceBytes : existing.totalSpaceBytes,
             freeSpaceBytes: probed.freeSpaceBytes,
+            usbProductID: probed.usbProductID ?? existing.usbProductID,
+            detectionSource: probed.detectionSource.isEmpty ? existing.detectionSource : probed.detectionSource,
             library: existing.library
         )
     }
@@ -244,14 +274,25 @@ public final class iPodDetector: ObservableObject {
         let sysInfoURL = deviceDirectory.appendingPathComponent("SysInfo")
         var sysInfo = (try? Data(contentsOf: sysInfoURL)).map(SysInfoParser.parse(data:)) ?? .unknown
 
-        if sysInfo.firewireGUID.isEmpty,
-           let extendedData = try? Data(contentsOf: deviceDirectory.appendingPathComponent("SysInfoExtended")) {
+        if let extendedData = try? Data(contentsOf: deviceDirectory.appendingPathComponent("SysInfoExtended")) {
             SysInfoParser.mergeExtended(plistData: extendedData, into: &sysInfo)
         }
 
-        if sysInfo.firewireGUID.isEmpty, let usbSerial = findAppleUSBSerialNumber() {
-            sysInfo.firewireGUID = SysInfoParser.parseHexGUID(usbSerial)
-            persistFirewireGUID(usbSerial, modelNumber: sysInfo.modelNumStr, sysInfoURL: sysInfoURL)
+        // Only correlate host USB IOKit info with real removable volumes (never arbitrary local folders).
+        if isEjectableVolume(url) {
+            let usbInfo = findConnectedAppleIPodUSBInfo()
+            if sysInfo.firewireGUID.isEmpty, let usbSerial = usbInfo.serialNumber {
+                let parsedGUID = SysInfoParser.parseHexGUID(usbSerial)
+                if parsedGUID.count == 8 {
+                    sysInfo.firewireGUID = parsedGUID
+                    persistFirewireGUID(usbSerial, modelNumber: sysInfo.modelNumStr, sysInfoURL: sysInfoURL)
+                    LoggerService.shared.info("Recovered FireWire GUID 0x\(usbSerial) from USB IOKit for \(volumeName)", category: "Device")
+                }
+            }
+
+            if let pid = usbInfo.productID {
+                SysInfoParser.enrichResolution(&sysInfo, usbProductID: pid)
+            }
         }
 
         return iPodDevice(
@@ -265,18 +306,26 @@ public final class iPodDetector: ObservableObject {
             buildID: sysInfo.buildID,
             filesystemFormat: filesystemFormat,
             totalSpaceBytes: totalSpace,
-            freeSpaceBytes: freeSpace
+            freeSpaceBytes: freeSpace,
+            usbProductID: sysInfo.usbProductID,
+            detectionSource: sysInfo.detectionSource
         )
     }
 
-    private nonisolated static func persistFirewireGUID(_ guid: String, modelNumber: String, sysInfoURL: URL) {
+    public nonisolated static func persistFirewireGUID(_ guid: String, modelNumber: String, sysInfoURL: URL) {
+        let trimmedGUID = guid.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard SysInfoParser.parseHexGUID(trimmedGUID).count == 8 else { return }
         let content: String
-        if let existing = try? String(contentsOf: sysInfoURL, encoding: .utf8) {
+        if let existing = try? String(contentsOf: sysInfoURL, encoding: .utf8), !existing.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             guard !existing.lowercased().contains("firewireguid") else { return }
-            content = existing.trimmingCharacters(in: .newlines) + "\nFirewireGuid: 0x\(guid)\n"
+            content = existing.trimmingCharacters(in: .newlines) + "\nFirewireGuid: 0x\(trimmedGUID)\n"
         } else {
             try? FileManager.default.createDirectory(at: sysInfoURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-            content = "FirewireGuid: 0x\(guid)\nModelNumStr: \(modelNumber)\n"
+            var lines = ["FirewireGuid: 0x\(trimmedGUID)"]
+            if !modelNumber.isEmpty {
+                lines.append("ModelNumStr: \(modelNumber)")
+            }
+            content = lines.joined(separator: "\n") + "\n"
         }
         try? content.write(to: sysInfoURL, atomically: true, encoding: .utf8)
     }
@@ -335,6 +384,52 @@ public final class iPodDetector: ObservableObject {
         }
     }
 
+    /// Asynchronous safe eject that runs NSWorkspace / diskutil I/O off the main thread.
+    @discardableResult
+    public func ejectAsync(device: iPodDevice) async -> Bool {
+        libraryLoadTask?.cancel()
+        let path = device.mountPath.path
+        let mountURL = device.mountPath
+        let name = device.name
+        LoggerService.shared.info("Ejecting \(name) at \(path)", category: "Eject")
+
+        let outcome: Result<Void, Error> = await Task.detached(priority: .userInitiated) {
+            guard Self.isEjectableVolume(mountURL) else {
+                LoggerService.shared.info("\(path) is not a removable volume mount point; disconnecting without unmounting", category: "Eject")
+                return .success(())
+            }
+
+            do {
+                try NSWorkspace.shared.unmountAndEjectDevice(at: mountURL)
+                LoggerService.shared.info("NSWorkspace eject succeeded for \(name)", category: "Eject")
+                return .success(())
+            } catch {
+                LoggerService.shared.warn("NSWorkspace eject failed: \(error.localizedDescription). Falling back to diskutil eject", category: "Eject")
+                if Self.runDiskutil(["eject", path]) {
+                    LoggerService.shared.info("diskutil eject succeeded for \(name)", category: "Eject")
+                    return .success(())
+                }
+                LoggerService.shared.warn("diskutil eject failed. Trying diskutil unmount force", category: "Eject")
+                if Self.runDiskutil(["unmount", "force", path]) {
+                    Self.runDiskutil(["eject", path])
+                    LoggerService.shared.info("Forced unmount succeeded for \(name)", category: "Eject")
+                    return .success(())
+                }
+                LoggerService.shared.error("All eject attempts failed for \(path): \(error.localizedDescription)", category: "Eject")
+                return .failure(error)
+            }
+        }.value
+
+        switch outcome {
+        case .success:
+            finishEject(device: device)
+            return true
+        case .failure(let error):
+            lastError = error.localizedDescription
+            return false
+        }
+    }
+
     @discardableResult
     public func eject(device: iPodDevice) -> Bool {
         libraryLoadTask?.cancel()
@@ -381,7 +476,7 @@ public final class iPodDetector: ObservableObject {
         scanVolumes()
     }
 
-    private nonisolated static func isEjectableVolume(_ url: URL) -> Bool {
+    public nonisolated static func isEjectableVolume(_ url: URL) -> Bool {
         guard let values = try? url.resourceValues(forKeys: [.isVolumeKey, .volumeIsRootFileSystemKey, .volumeIsInternalKey]) else {
             return false
         }
@@ -389,7 +484,7 @@ public final class iPodDetector: ObservableObject {
     }
 
     @discardableResult
-    private nonisolated static func runDiskutil(_ arguments: [String]) -> Bool {
+    private nonisolated static func runDiskutil(_ arguments: [String], timeoutSeconds: TimeInterval = 15) -> Bool {
         let process = Process()
         process.executableURL = diskutilURL
         process.arguments = arguments
@@ -398,8 +493,14 @@ public final class iPodDetector: ObservableObject {
         process.standardError = pipe
         do {
             try process.run()
+            let semaphore = DispatchSemaphore(value: 0)
+            process.terminationHandler = { _ in semaphore.signal() }
+            if semaphore.wait(timeout: .now() + timeoutSeconds) == .timedOut {
+                process.terminate()
+                LoggerService.shared.error("diskutil \(arguments.joined(separator: " ")) timed out after \(Int(timeoutSeconds))s", category: "Eject")
+                return false
+            }
             let output = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-            process.waitUntilExit()
             LoggerService.shared.debug(
                 "diskutil \(arguments.joined(separator: " ")) -> exit \(process.terminationStatus): \(output.trimmingCharacters(in: .whitespacesAndNewlines))",
                 category: "Eject"
@@ -411,10 +512,21 @@ public final class iPodDetector: ObservableObject {
         }
     }
 
-    public nonisolated static func findAppleUSBSerialNumber() -> String? {
+    public struct AppleIPodUSBInfo: Sendable {
+        public let serialNumber: String?
+        public let productID: Int?
+    }
+
+    private nonisolated static let hexCharacterSet = CharacterSet(charactersIn: "0123456789abcdefABCDEF")
+
+    public nonisolated static func findConnectedAppleIPodUSBInfo() -> AppleIPodUSBInfo {
+        var fallbackSerial: String?
+
         for className in ["IOUSBHostDevice", "IOUSBDevice"] {
             guard let matchingDict = IOServiceMatching(className) as NSMutableDictionary? else { continue }
-            matchingDict["idVendor"] = appleUSBVendorID
+            // IOKit requires property filters to be nested inside kIOPropertyMatchKey ("IOPropertyMatch");
+            // setting "idVendor" at the top level of IOServiceMatching returns 0 services on macOS.
+            matchingDict[kIOPropertyMatchKey] = ["idVendor": appleUSBVendorID]
 
             var iterator: io_iterator_t = 0
             guard IOServiceGetMatchingServices(kIOMainPortDefault, matchingDict, &iterator) == KERN_SUCCESS,
@@ -428,16 +540,34 @@ public final class iPodDetector: ObservableObject {
                     service = IOIteratorNext(iterator)
                 }
 
+                let productID = (IORegistryEntryCreateCFProperty(service, "idProduct" as CFString, kCFAllocatorDefault, 0)?
+                    .takeRetainedValue() as? NSNumber)?.intValue
+
+                var validSerial: String?
                 for propertyName in ["kUSBSerialNumberString", "USB Serial Number", "iSerialNumberString"] {
                     guard let serial = IORegistryEntryCreateCFProperty(service, propertyName as CFString, kCFAllocatorDefault, 0)?
                         .takeRetainedValue() as? String else { continue }
                     let trimmed = serial.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if trimmed.count == 16 && trimmed.rangeOfCharacter(from: CharacterSet.alphanumerics.inverted) == nil {
-                        return trimmed
+                    if trimmed.count == 16 && trimmed.rangeOfCharacter(from: hexCharacterSet.inverted) == nil {
+                        validSerial = trimmed
+                        break
                     }
+                }
+
+                if let productID, SysInfoParser.knownIPodUSBProductIDs.contains(productID) {
+                    return AppleIPodUSBInfo(serialNumber: validSerial, productID: productID)
+                }
+
+                if fallbackSerial == nil, let validSerial {
+                    fallbackSerial = validSerial
                 }
             }
         }
-        return nil
+
+        return AppleIPodUSBInfo(serialNumber: fallbackSerial, productID: nil)
+    }
+
+    public nonisolated static func findAppleUSBSerialNumber() -> String? {
+        findConnectedAppleIPodUSBInfo().serialNumber
     }
 }

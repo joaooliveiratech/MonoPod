@@ -71,7 +71,7 @@ public struct MonoPodSheet<Content: View, Footer: View>: View {
         }
         .frame(width: size.width, height: height)
         .fixedSize(horizontal: false, vertical: !scrolls && height == nil)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(.regularMaterial)
         .clipShape(RoundedRectangle(cornerRadius: MonoPodTheme.modalRadius, style: .continuous))
     }
 
