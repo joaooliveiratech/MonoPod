@@ -34,7 +34,7 @@ public final class AddSongsDraft: ObservableObject {
 }
 
 public struct NewPlaylistModalView: View {
-    @ObservedObject var appState: AppState
+    @Bindable var appState: AppState
     @StateObject private var draft = NewPlaylistDraft()
 
     public init(appState: AppState) {
@@ -44,10 +44,10 @@ public struct NewPlaylistModalView: View {
     public var body: some View {
         MonoPodSheet(
             title: draft.isVideo
-                ? (appState.loc.language == .portuguese ? "Nova Playlist de Vídeo" : "New Video Playlist")
+                ? (appState.loc.english("New Video Playlist", portuguese: "Nova Playlist de Vídeo"))
                 : appState.loc.tr(.newPlaylistTitle),
             subtitle: draft.isVideo
-                ? (appState.loc.language == .portuguese ? "Crie uma playlist para filmes, séries ou clipes no iPod." : "Create a playlist for movies, TV shows or clips on iPod.")
+                ? (appState.loc.english("Create a playlist for movies, TV shows or clips on iPod.", portuguese: "Crie uma playlist para filmes, séries ou clipes no iPod."))
                 : appState.loc.tr(.newPlaylistPrompt),
             systemImage: draft.isVideo ? "film.stack" : "music.note.list",
             size: .compact
@@ -55,8 +55,8 @@ public struct NewPlaylistModalView: View {
             VStack(alignment: .leading, spacing: MonoPodTheme.sheetSpacing) {
                 if appState.detector.selectedDevice?.hardwareProfile.supportsVideo == true {
                     Picker("", selection: $draft.isVideo) {
-                        Label(appState.loc.language == .portuguese ? "Música" : "Music", systemImage: "music.note").tag(false)
-                        Label(appState.loc.language == .portuguese ? "Vídeo" : "Video", systemImage: "film").tag(true)
+                        Label(appState.loc.english("Music", portuguese: "Música"), systemImage: "music.note").tag(false)
+                        Label(appState.loc.english("Video", portuguese: "Vídeo"), systemImage: "film").tag(true)
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
@@ -92,14 +92,13 @@ public struct NewPlaylistModalView: View {
 
 public struct EditPlaylistModalView: View {
     public let playlist: iPodPlaylist
-    @ObservedObject var appState: AppState
+    @Bindable var appState: AppState
     @StateObject private var draft: EditPlaylistDraft
 
     public init(playlist: iPodPlaylist, appState: AppState) {
         self.playlist = playlist
         self.appState = appState
-        let mountPath = appState.detector.selectedDevice?.mountPath
-        let existingArt = appState.artworkCache.playlistArtwork(for: playlist.id, mountPath: mountPath)
+        let existingArt = appState.artworkCache.playlistArtwork(for: playlist.id)
         self._draft = StateObject(wrappedValue: EditPlaylistDraft(
             name: playlist.name,
             description: playlist.playlistDescription,
@@ -115,12 +114,10 @@ public struct EditPlaylistModalView: View {
         if let newArt = draft.artworkImage {
             return newArt
         }
-        let mountPath = appState.detector.selectedDevice?.mountPath
-        if let customArt = appState.artworkCache.playlistArtwork(for: playlist.id, mountPath: mountPath) {
+        if let customArt = appState.artworkCache.playlistArtwork(for: playlist.id) {
             return customArt
         }
-        let firstTrack = appState.activeTracks.first { playlist.trackIDs.contains($0.id) }
-        return firstTrack.flatMap { appState.artworkCache.artwork(for: $0) }
+        return appState.firstTrack(in: playlist).flatMap { appState.artworkCache.artwork(for: $0) }
     }
 
     public var body: some View {
@@ -260,7 +257,7 @@ public struct EditPlaylistModalView: View {
 
 public struct AddSongsToPlaylistModalView: View {
     public let playlist: iPodPlaylist
-    @ObservedObject var appState: AppState
+    @Bindable var appState: AppState
     @StateObject private var draft = AddSongsDraft()
     @State private var hoveredTrackID: UInt32? = nil
 
@@ -481,8 +478,6 @@ public struct AddSongsToPlaylistModalView: View {
     private func songRow(track: iPodTrack) -> some View {
         let isSelected = draft.selectedIDs.contains(track.id)
         let isHovered = hoveredTrackID == track.id
-        let mountPath = appState.detector.selectedDevice?.mountPath
-        let artwork = appState.artworkCache.artwork(for: track)
 
         return Button {
             withAnimation(.easeInOut(duration: 0.12)) {
@@ -501,24 +496,13 @@ public struct AddSongsToPlaylistModalView: View {
                     .frame(width: 20)
 
                 // Artwork Thumbnail
-                ZStack {
-                    if let artwork {
-                        Image(nsImage: artwork)
-                            .resizable()
-                            .aspectRatio(contentMode: .fill)
-                    } else {
-                        Color.primary.opacity(0.05)
-                        Image(systemName: track.isVideo ? "film" : "music.note")
-                            .font(.system(size: 13))
-                            .foregroundStyle(.secondary.opacity(0.6))
-                    }
-                }
-                .frame(width: 34, height: 34)
-                .clipShape(RoundedRectangle(cornerRadius: MonoPodTheme.badgeRadius, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: MonoPodTheme.badgeRadius, style: .continuous)
-                        .stroke(Color.primary.opacity(0.08), lineWidth: 0.5)
+                TrackArtwork(
+                    track: track,
+                    appState: appState,
+                    symbol: track.isVideo ? "film" : "music.note",
+                    cornerRadius: MonoPodTheme.badgeRadius
                 )
+                .frame(width: 34, height: 34)
 
                 // Title and Subtitle
                 VStack(alignment: .leading, spacing: 2) {
@@ -561,11 +545,6 @@ public struct AddSongsToPlaylistModalView: View {
         .buttonStyle(.plain)
         .onHover { hovering in
             hoveredTrackID = hovering ? track.id : nil
-        }
-        .task(id: track.id) {
-            if let mountPath, artwork == nil && track.hasArtwork {
-                await appState.artworkCache.loadArtwork(for: track, mountPath: mountPath)
-            }
         }
     }
 

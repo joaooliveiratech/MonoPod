@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
-import Foundation
 import Combine
+import Observation
 
 public enum AppIconPreference: String, CaseIterable, Identifiable, Sendable {
     case automatic = "auto"
@@ -14,26 +14,26 @@ public enum AppIconPreference: String, CaseIterable, Identifiable, Sendable {
     public func displayName(loc: LocalizationManager) -> String {
         switch self {
         case .automatic:
-            return loc.language == .portuguese ? "Automático (Sistema)" : "Automatic (System)"
+            return loc.english("Automatic (System)", portuguese: "Automático (Sistema)")
         case .dark:
-            return loc.language == .portuguese ? "Modo Escuro (Space Black)" : "Dark Mode (Space Black)"
+            return loc.english("Dark Mode (Space Black)", portuguese: "Modo Escuro (Space Black)")
         case .light:
-            return loc.language == .portuguese ? "Modo Claro (Classic Silver)" : "Light Mode (Classic Silver)"
+            return loc.english("Light Mode (Classic Silver)", portuguese: "Modo Claro (Classic Silver)")
         }
     }
 }
 
 @MainActor
-public final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
+@Observable
+public final class AppDelegate: NSObject, NSApplicationDelegate {
     public static var shared: AppDelegate?
 
-    private var appearanceObserver: AnyCancellable?
-    private var deviceObserver: AnyCancellable?
+    @ObservationIgnored private var appearanceObserver: AnyCancellable?
     private let prefKey = "monopod_app_icon_preference"
-    private var statusItem: NSStatusItem?
+    @ObservationIgnored private var statusItem: NSStatusItem?
     private let popover = NSPopover()
 
-    @Published public var iconPreference: AppIconPreference {
+    public var iconPreference: AppIconPreference {
         didSet {
             UserDefaults.standard.set(iconPreference.rawValue, forKey: prefKey)
             updateDockIcon()
@@ -80,12 +80,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObjec
         )
 
         updateMenuBarIconVisibility(AppState.shared.showMenuBarIcon)
-
-        deviceObserver = AppState.shared.detector.$selectedDevice
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] device in
-                self?.updateStatusItemIcon(hasDevice: device != nil)
-            }
     }
 
     public func updateMenuBarIconVisibility(_ visible: Bool) {
@@ -112,7 +106,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObjec
         }
     }
 
-    private func updateStatusItemIcon(hasDevice: Bool) {
+    func updateStatusItemIcon(hasDevice: Bool) {
         guard let button = statusItem?.button else { return }
         let symbolName = hasDevice ? "ipodshuffle.gen4" : "ipod"
         let img = NSImage(systemSymbolName: symbolName, accessibilityDescription: "MonoPod")
@@ -143,43 +137,17 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObjec
             isDark = appName.contains("dark")
         }
 
-        let resName = isDark ? "AppIcon-Dark" : "AppIcon-Light"
-
-        // 1. Try AppIcon-Dark.png / AppIcon-Light.png
-        if let url = Bundle.main.url(forResource: resName, withExtension: "png"),
-           let img = NSImage(contentsOf: url) {
-            NSApp.applicationIconImage = img
-            return
-        }
-
-        if let resourcePath = Bundle.main.resourcePath {
-            let directURL = URL(fileURLWithPath: resourcePath).appendingPathComponent("\(resName).png")
-            if let img = NSImage(contentsOf: directURL) {
-                NSApp.applicationIconImage = img
+        let candidates = [
+            (isDark ? "AppIcon-Dark" : "AppIcon-Light", "png"),
+            (isDark ? "logo" : "logo-light", "png"),
+            ("AppIcon", "icns")
+        ]
+        for (name, fileExtension) in candidates {
+            if let url = Bundle.main.url(forResource: name, withExtension: fileExtension),
+               let icon = NSImage(contentsOf: url) {
+                NSApp.applicationIconImage = icon
                 return
             }
-        }
-
-        // 2. Fallback to logo.png / logo-light.png
-        let logoName = isDark ? "logo" : "logo-light"
-        if let url = Bundle.main.url(forResource: logoName, withExtension: "png"),
-           let img = NSImage(contentsOf: url) {
-            NSApp.applicationIconImage = img
-            return
-        }
-        if let resourcePath = Bundle.main.resourcePath {
-            let directURL = URL(fileURLWithPath: resourcePath).appendingPathComponent("\(logoName).png")
-            if let img = NSImage(contentsOf: directURL) {
-                NSApp.applicationIconImage = img
-                return
-            }
-        }
-
-        // 3. Fallback to AppIcon.icns
-        if let icnsURL = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"),
-           let img = NSImage(contentsOf: icnsURL) {
-            NSApp.applicationIconImage = img
-            return
         }
     }
 }

@@ -1,41 +1,42 @@
 import Foundation
 import AVFoundation
-import Combine
+import Observation
 
 @MainActor
-public final class AudioPlayerService: ObservableObject {
+@Observable
+public final class AudioPlayerService {
     public static let shared = AudioPlayerService()
 
-    @Published public var currentTrack: iPodTrack? = nil
-    @Published public var isPlaying: Bool = false
-    @Published public var currentTime: Double = 0.0
-    @Published public var duration: Double = 0.0
+    public var currentTrack: iPodTrack? = nil
+    public var isPlaying: Bool = false
+    public var currentTime: Double = 0.0
+    public var duration: Double = 0.0
     private let volumePrefKey = "monopod_audio_preview_volume"
 
-    @Published public var volume: Float = 1.0 {
+    public var volume: Float = 1.0 {
         didSet {
             player?.volume = isMuted ? 0.0 : volume
             UserDefaults.standard.set(volume, forKey: volumePrefKey)
         }
     }
-    @Published public var isMuted: Bool = false {
+    public var isMuted: Bool = false {
         didSet {
             player?.volume = isMuted ? 0.0 : volume
         }
     }
-    @Published public var queue: [iPodTrack] = []
-    @Published public var queueIndex: Int = 0
-    @Published public var playbackError: String? = nil
-    @Published public var isVisible: Bool = false
-    @Published public var isSeeking: Bool = false
-    @Published public var playbackRate: Float = 1.0
+    public var queue: [iPodTrack] = []
+    public var queueIndex: Int = 0
+    public var playbackError: String? = nil
+    public var isVisible: Bool = false
+    public var isSeeking: Bool = false
+    public var playbackRate: Float = 1.0
 
-    public var onBookmarkUpdated: ((_ trackID: UInt32, _ positionMs: Int) -> Void)?
+    @ObservationIgnored public var onBookmarkUpdated: ((_ trackID: UInt32, _ positionMs: Int) -> Void)?
 
-    private var player: AVPlayer?
-    private var timeObserverToken: Any?
-    private var endObserverToken: NSObjectProtocol?
-    private var currentMountPath: URL?
+    @ObservationIgnored private var player: AVPlayer?
+    @ObservationIgnored private var timeObserverToken: Any?
+    @ObservationIgnored private var endObserverToken: NSObjectProtocol?
+    @ObservationIgnored private var currentMountPath: URL?
 
     public init() {
         if let saved = UserDefaults.standard.object(forKey: volumePrefKey) as? Float {
@@ -302,14 +303,6 @@ public final class AudioPlayerService: ObservableObject {
     }
 
     private func formatTime(_ seconds: Double) -> String {
-        guard !seconds.isNaN && !seconds.isInfinite && seconds >= 0 else { return "0:00" }
-        let total = Int(seconds)
-        let hrs = total / 3600
-        let mins = (total % 3600) / 60
-        let secs = total % 60
-        if hrs > 0 {
-            return String(format: "%d:%02d:%02d", hrs, mins, secs)
-        }
-        return String(format: "%d:%02d", mins, secs)
+        iPodTrack.formatClock(seconds: seconds)
     }
 }

@@ -1,7 +1,7 @@
 import SwiftUI
 
 public struct SettingsView: View {
-    @ObservedObject var appState: AppState
+    @Bindable var appState: AppState
     @State private var hasBackupOnDevice: Bool = false
     @State private var loudnessMode: LoudnessAnalyzer.NormalizationMode = .albumGain
 
@@ -166,7 +166,7 @@ public struct SettingsView: View {
                 } label: {
                     Text(appState.loc.english("Scan Library...", portuguese: "Verificar Biblioteca..."))
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(MonoPodToolbarButtonStyle())
                 .controlSize(.regular)
                 .disabled(appState.detector.selectedDevice == nil)
             }
@@ -181,7 +181,7 @@ public struct SettingsView: View {
             ) {
                 Text("v\(MonoPodVersion.appVersion)")
                     .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
                     .background(Color.primary.opacity(0.06))
@@ -198,7 +198,7 @@ public struct SettingsView: View {
             ) {
                 Text("arm64")
                     .font(.system(size: 12, weight: .medium, design: .monospaced))
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
             }
 
             rowDivider(inset: 54)
@@ -211,7 +211,7 @@ public struct SettingsView: View {
             ) {
                 Text("MIT License")
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
             }
         }
     }
@@ -231,7 +231,7 @@ public struct SettingsView: View {
                             .font(.system(size: 18, weight: .bold, design: .rounded))
                         Text(device.modelName)
                             .font(.system(size: 13))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                     }
 
                     Spacer()
@@ -241,7 +241,7 @@ public struct SettingsView: View {
                             .font(.system(size: 16, weight: .semibold, design: .rounded))
                         Text("\(device.formattedFreeSpace) \(appState.loc.english("free", portuguese: "livres"))")
                             .font(.system(size: 12))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                     }
                 }
 
@@ -333,7 +333,7 @@ public struct SettingsView: View {
                     } label: {
                         Text(isPT ? "Inspecionar Disco..." : "Inspect Drive...")
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(MonoPodToolbarButtonStyle())
                     .controlSize(.regular)
                 }
             }
@@ -342,12 +342,12 @@ public struct SettingsView: View {
                 Spacer()
                 Image(systemName: "ipod")
                     .font(.system(size: 48))
-                    .foregroundColor(.secondary.opacity(0.4))
+                    .foregroundStyle(.secondary.opacity(0.4))
                 Text(appState.loc.tr(.noDeviceConnected))
                     .font(.system(size: 16, weight: .semibold))
                 Text(appState.loc.tr(.connectIPodPrompt))
                     .font(.system(size: 13))
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
                 Spacer()
             }
             .frame(maxWidth: .infinity, minHeight: 240)
@@ -376,7 +376,7 @@ public struct SettingsView: View {
                 } label: {
                     Text(appState.loc.english("Export...", portuguese: "Exportar..."))
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(MonoPodToolbarButtonStyle())
                 .controlSize(.regular)
                 .disabled(appState.detector.selectedDevice == nil)
             }
@@ -394,7 +394,7 @@ public struct SettingsView: View {
                 } label: {
                     Text(appState.loc.english("Choose File...", portuguese: "Escolher Arquivo..."))
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(MonoPodToolbarButtonStyle())
                 .controlSize(.regular)
                 .disabled(appState.detector.selectedDevice == nil || appState.isSyncing)
             }
@@ -417,7 +417,7 @@ public struct SettingsView: View {
                                 .frame(width: 6, height: 6)
                             Text(appState.loc.english("Available", portuguese: "Disponível"))
                                 .font(.system(size: 11, weight: .medium))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
                     }
 
@@ -426,7 +426,7 @@ public struct SettingsView: View {
                     } label: {
                         Text(appState.loc.english("Restore...", portuguese: "Restaurar..."))
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(MonoPodToolbarButtonStyle())
                     .controlSize(.regular)
                     .disabled(appState.detector.selectedDevice == nil || !hasBackupOnDevice || appState.isSyncing)
                 }
@@ -447,7 +447,7 @@ public struct SettingsView: View {
                     if appState.isArtworkCacheClearedNotice {
                         Text(appState.loc.english("Cleared", portuguese: "Limpo com sucesso"))
                             .font(.system(size: 11, weight: .medium))
-                            .foregroundColor(.green)
+                            .foregroundStyle(.green)
                     }
 
                     Button {
@@ -458,7 +458,7 @@ public struct SettingsView: View {
                     } label: {
                         Text(appState.loc.english("Clear Cache...", portuguese: "Limpar Cache..."))
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(MonoPodToolbarButtonStyle())
                     .controlSize(.regular)
                 }
             }
@@ -479,7 +479,7 @@ public struct SettingsView: View {
                 } label: {
                     Text(appState.loc.english("Find Covers...", portuguese: "Buscar Capas..."))
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(MonoPodToolbarButtonStyle())
                 .controlSize(.regular)
                 .disabled(appState.detector.selectedDevice == nil || appState.isSyncing)
             }
@@ -500,7 +500,7 @@ public struct SettingsView: View {
                 } label: {
                     Text(appState.loc.english("Scan Duplicates...", portuguese: "Escanear Duplicadas..."))
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(MonoPodToolbarButtonStyle())
                 .controlSize(.regular)
                 .disabled(appState.detector.selectedDevice == nil || appState.isSyncing)
             }
@@ -530,7 +530,7 @@ public struct SettingsView: View {
                     } label: {
                         Text(appState.loc.english("Recalibrate...", portuguese: "Recalibrar..."))
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(MonoPodToolbarButtonStyle())
                     .controlSize(.regular)
                     .disabled(appState.detector.selectedDevice == nil || appState.isSyncing || appState.isConvertingAudio)
                 }
@@ -552,7 +552,7 @@ public struct SettingsView: View {
                 } label: {
                     Text(appState.loc.english("Scan Orphaned...", portuguese: "Escanear Órfãos..."))
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(MonoPodToolbarButtonStyle())
                 .controlSize(.regular)
                 .disabled(appState.detector.selectedDevice == nil || appState.isSyncing)
             }
@@ -570,7 +570,7 @@ public struct SettingsView: View {
                 } label: {
                     Text(appState.loc.english("Inspect Drive...", portuguese: "Inspecionar Disco..."))
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(MonoPodToolbarButtonStyle())
                 .controlSize(.regular)
                 .disabled(appState.detector.selectedDevice == nil)
             }
@@ -591,7 +591,7 @@ public struct SettingsView: View {
                 } label: {
                     Text(appState.loc.english("Open Logs Folder...", portuguese: "Abrir Pasta de Logs..."))
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(MonoPodToolbarButtonStyle())
                 .controlSize(.regular)
             }
         }
@@ -627,11 +627,11 @@ public struct SettingsView: View {
         HStack {
             Text(label)
                 .font(.system(size: 13, weight: .medium))
-                .foregroundColor(.primary)
+                .foregroundStyle(.primary)
             Spacer()
             Text(value)
                 .font(.system(size: 13, weight: isMono ? .regular : .medium, design: isMono ? .monospaced : .default))
-                .foregroundColor(.secondary)
+                .foregroundStyle(.secondary)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
@@ -679,7 +679,7 @@ public struct SettingsView: View {
                             } else {
                                 Image(systemName: "circle.righthalf.filled")
                                     .font(.system(size: 28))
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -702,7 +702,7 @@ public struct SettingsView: View {
                     if isSelected {
                         Image(systemName: "checkmark.circle.fill")
                             .font(.system(size: 15))
-                            .foregroundColor(MonoPodTheme.accentColor)
+                            .foregroundStyle(MonoPodTheme.accentColor)
                             .background(Circle().fill(Color(nsColor: .windowBackgroundColor)))
                             .offset(x: 3, y: 3)
                     }
@@ -711,11 +711,11 @@ public struct SettingsView: View {
                 VStack(spacing: 2) {
                     Text(title)
                         .font(.system(size: 12, weight: isSelected ? .bold : .medium, design: .rounded))
-                        .foregroundColor(isSelected ? .primary : .secondary)
+                        .foregroundStyle(isSelected ? .primary : .secondary)
 
                     Text(subtitle)
                         .font(.system(size: 10))
-                        .foregroundColor(.secondary.opacity(0.8))
+                        .foregroundStyle(.secondary.opacity(0.8))
                 }
             }
             .padding(.vertical, 8)

@@ -105,37 +105,6 @@ public struct DuplicateGroup: Identifiable, Sendable, Hashable {
     public var formattedReclaimableSpace: String {
         ByteCountFormatter.string(fromByteCount: reclaimableBytes, countStyle: .file)
     }
-
-    public var totalCopiesCount: Int {
-        items.count
-    }
-}
-
-/// Summary of a duplicate scan across the iPod library.
-public struct DuplicateScanSummary: Sendable {
-    public var totalTracksScanned: Int
-    public var groups: [DuplicateGroup]
-
-    public init(totalTracksScanned: Int = 0, groups: [DuplicateGroup] = []) {
-        self.totalTracksScanned = totalTracksScanned
-        self.groups = groups
-    }
-
-    public var totalGroupsCount: Int {
-        groups.count
-    }
-
-    public var totalDuplicatesCount: Int {
-        groups.reduce(0) { $0 + $1.duplicatesMarkedForRemoval.count }
-    }
-
-    public var totalPotentialSavingsBytes: Int64 {
-        groups.reduce(Int64(0)) { $0 + $1.reclaimableBytes }
-    }
-
-    public var formattedSavings: String {
-        ByteCountFormatter.string(fromByteCount: totalPotentialSavingsBytes, countStyle: .file)
-    }
 }
 
 /// Result of executing duplicate tracks removal.

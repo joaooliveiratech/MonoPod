@@ -3,7 +3,7 @@ import AppKit
 
 public struct LyricsViewerView: View {
     public let track: iPodTrack
-    @ObservedObject var appState: AppState
+    @Bindable var appState: AppState
     @State private var isSearchingOnline = false
     @State private var onlineStatusMessage: String?
 

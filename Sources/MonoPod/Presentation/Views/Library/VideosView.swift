@@ -1,18 +1,12 @@
 import SwiftUI
 import AVKit
 
-public struct VideosView: View {
-    @ObservedObject var appState: AppState
+struct VideosView: View {
+    @Bindable var appState: AppState
 
-    private static let posterColumns = [GridItem(.adaptive(minimum: 160), spacing: 20)]
-    private static let widescreenColumns = [GridItem(.adaptive(minimum: 240), spacing: 20)]
     private static let sectionOrder: [VideoKind] = [.movie, .tvShow, .musicVideo, .none]
 
-    public init(appState: AppState) {
-        self.appState = appState
-    }
-
-    public var body: some View {
+    var body: some View {
         let library = appState.allVideosList
         let videos = appState.filteredVideosList
         VStack(spacing: 0) {
@@ -47,7 +41,7 @@ public struct VideosView: View {
 
     private func filterBar(counts: [VideoFilter: Int]) -> some View {
         let loc = appState.loc
-        return HStack {
+        return LibrarySummaryBar {
             Picker(loc.english("Video Type", portuguese: "Tipo de Vídeo"), selection: $appState.selectedVideoFilter) {
                 ForEach(VideoFilter.allCases) { filter in
                     Text("\(filter.title(loc: loc)) (\(counts[filter] ?? 0))")
@@ -57,12 +51,7 @@ public struct VideosView: View {
             .pickerStyle(.segmented)
             .labelsHidden()
             .fixedSize()
-
-            Spacer()
-        }
-        .padding(.horizontal, 24)
-        .padding(.top, 16)
-        .padding(.bottom, 12)
+        } trailing: {}
     }
 
     private func previewPane(for track: iPodTrack) -> some View {
@@ -110,16 +99,18 @@ public struct VideosView: View {
         .transition(.opacity)
     }
 
-    @ViewBuilder
     private func emptyState(libraryIsEmpty: Bool) -> some View {
         let loc = appState.loc
-        let query = appState.searchQuery.trimmingCharacters(in: .whitespaces)
-        if libraryIsEmpty {
-            MonoPodEmptyState(
-                systemImage: "film.stack",
-                title: loc.tr(.noVideosFound),
-                message: loc.tr(.noVideosDetail)
-            ) {
+        return LibraryEmptyState(
+            appState: appState,
+            systemImage: libraryIsEmpty ? "film.stack" : appState.selectedVideoFilter.iconName,
+            title: libraryIsEmpty ? loc.tr(.noVideosFound) : appState.selectedVideoFilter.title(loc: loc),
+            message: libraryIsEmpty
+                ? loc.tr(.noVideosDetail)
+                : loc.english("There are no videos of this type on your iPod.", portuguese: "Não há vídeos deste tipo no seu iPod."),
+            noMatches: ("No videos match", "Nenhum vídeo corresponde a")
+        ) {
+            if libraryIsEmpty {
                 Button {
                     appState.openAddVideoModal()
                 } label: {
@@ -127,23 +118,6 @@ public struct VideosView: View {
                 }
                 .buttonStyle(LiquidGlassButton(isProminent: true))
             }
-        } else if !query.isEmpty {
-            MonoPodEmptyState(
-                systemImage: "magnifyingglass",
-                title: loc.english("No Results", portuguese: "Nenhum Resultado"),
-                message: loc.english("No videos match “\(query)”.", portuguese: "Nenhum vídeo corresponde a “\(query)”.")
-            ) {
-                Button(loc.english("Clear Search", portuguese: "Limpar Busca")) {
-                    appState.searchQuery = ""
-                }
-                .buttonStyle(LiquidGlassButton(isProminent: false))
-            }
-        } else {
-            MonoPodEmptyState(
-                systemImage: appState.selectedVideoFilter.iconName,
-                title: appState.selectedVideoFilter.title(loc: loc),
-                message: loc.english("There are no videos of this type on your iPod.", portuguese: "Não há vídeos deste tipo no seu iPod.")
-            )
         }
     }
 
@@ -151,49 +125,30 @@ public struct VideosView: View {
         let sections = sections(for: videos)
         let showsHeaders = sections.count > 1
         return ScrollView {
-            LazyVStack(alignment: .leading, spacing: 24) {
+            LazyVStack(alignment: .leading, spacing: LibraryLayout.sectionSpacing) {
                 ForEach(sections, id: \.kind) { section in
                     VStack(alignment: .leading, spacing: 12) {
                         if showsHeaders {
                             Text(sectionTitle(for: section.kind))
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(.secondary)
+                                .padding(.horizontal, LibraryLayout.pagePadding)
                         }
 
-                        LazyVGrid(
-                            columns: section.kind.usesPosterArtwork ? Self.posterColumns : Self.widescreenColumns,
-                            alignment: .leading,
-                            spacing: 20
-                        ) {
-                            ForEach(section.videos) { video in
-                                VideoCardView(
-                                    video: video,
-                                    mountPath: appState.detector.selectedDevice?.mountPath,
-                                    artworkCache: appState.artworkCache,
-                                    isSelected: isSelected(video),
-                                    isPlaying: appState.previewVideoTrack?.id == video.id,
-                                    onSelect: { select(video) },
-                                    onPlay: { togglePreview(video) },
-                                    onEdit: { appState.openEditVideoModal(for: video) },
-                                    onDelete: { appState.confirmDeleteTrack(track: video) }
-                                )
-                            }
-                        }
+                        VideoGrid(videos: section.videos, appState: appState)
                     }
                 }
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 4)
-            .padding(.bottom, 24)
+            .padding(.bottom, LibraryLayout.pagePadding)
         }
     }
 
     private func videoTable(_ videos: [iPodTrack]) -> some View {
         let loc = appState.loc
-        return VStack(spacing: 0) {
+        return LibraryTable {
             HStack(spacing: 12) {
                 Text(verbatim: "#")
-                    .frame(width: 28, alignment: .trailing)
+                    .frame(width: 28)
                 Text(loc.tr(.colTitle))
                     .padding(.leading, 76)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -203,36 +158,11 @@ public struct VideosView: View {
                     .frame(width: 64, alignment: .trailing)
                 Text(loc.tr(.colFormat))
                     .frame(width: 56, alignment: .trailing)
-                Spacer()
-                    .frame(width: 56)
+                Color.clear.frame(width: 24, height: 1)
             }
-            .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 24)
-            .padding(.vertical, 6)
-
-            Divider()
-
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(Array(videos.enumerated()), id: \.element.id) { index, video in
-                        VideoRowView(
-                            video: video,
-                            index: index + 1,
-                            mountPath: appState.detector.selectedDevice?.mountPath,
-                            artworkCache: appState.artworkCache,
-                            isSelected: isSelected(video),
-                            isPlaying: appState.previewVideoTrack?.id == video.id,
-                            onSelect: { select(video) },
-                            onPlay: { togglePreview(video) },
-                            onEdit: { appState.openEditVideoModal(for: video) },
-                            onDelete: { appState.confirmDeleteTrack(track: video) }
-                        )
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-            }
+            .libraryTableHeader()
+        } rows: {
+            VideoRows(videos: videos, appState: appState)
         }
     }
 
@@ -255,279 +185,129 @@ public struct VideosView: View {
             : kind.title(loc: appState.loc)
     }
 
-    private func isSelected(_ video: iPodTrack) -> Bool {
-        appState.selectedTrackIDs.contains(video.id) || appState.selectedTrackID == video.id
-    }
-
-    private func select(_ video: iPodTrack) {
-        appState.selectTrack(video.id, toggle: NSEvent.modifierFlags.contains(.command))
-    }
-
-    private func togglePreview(_ video: iPodTrack) {
-        if appState.previewVideoTrack?.id == video.id {
-            appState.stopVideoPreview()
-        } else {
-            appState.playVideoPreview(track: video)
-        }
-    }
 }
 
-public struct VideoCardView: View {
-    public let video: iPodTrack
-    public let mountPath: URL?
-    @ObservedObject var artworkCache: ArtworkCache
-    public var isSelected: Bool = false
-    public let isPlaying: Bool
-    public var onSelect: (() -> Void)? = nil
-    public let onPlay: () -> Void
-    public let onEdit: () -> Void
-    public let onDelete: () -> Void
+struct VideoCardView: View {
+    let video: iPodTrack
+    let appState: AppState
+    var playlist: iPodPlaylist?
 
-    @State private var isHovered: Bool = false
-
-    public var body: some View {
-        let loc = LocalizationManager.shared
-        let playTitle = isPlaying ? loc.tr(.pausePreview) : loc.tr(.playPreview)
-        VStack(alignment: .leading, spacing: 8) {
-            VideoArtworkView(image: artworkCache.artwork(for: video), kind: video.videoKind, cornerRadius: MonoPodTheme.cardRadius)
-                .aspectRatio(video.videoKind.artworkAspectRatio, contentMode: .fit)
-                .overlay {
-                    if isHovered || isPlaying {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: MonoPodTheme.cardRadius, style: .continuous)
-                                .fill(Color.black.opacity(0.3))
-
-                            Button(action: onPlay) {
-                                Image(systemName: isPlaying ? "pause.fill" : "play.fill")
-                                    .font(.system(size: 16, weight: .semibold))
-                                    .foregroundStyle(.white)
-                                    .frame(width: 40, height: 40)
-                                    .background(Circle().fill(.ultraThinMaterial))
-                                    .contentShape(Circle())
-                            }
-                            .buttonStyle(.plain)
-                            .help(playTitle)
-                            .accessibilityLabel(playTitle)
-                        }
-                        .transition(.opacity)
-                    }
-                }
-                .overlay(
-                    RoundedRectangle(cornerRadius: MonoPodTheme.cardRadius, style: .continuous)
-                        .strokeBorder(isSelected ? MonoPodTheme.accentColor : Color.clear, lineWidth: 2)
-                )
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(video.title)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-
-                Text(video.videoSubtitle ?? video.formattedDuration)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
+    var body: some View {
+        let isPlaying = appState.previewVideoTrack?.id == video.id
+        LibraryCard(
+            title: video.title,
+            subtitle: video.videoSubtitle ?? video.formattedDuration,
+            aspectRatio: video.videoKind.artworkAspectRatio,
+            isSelected: appState.isTrackSelected(video),
+            isActive: isPlaying,
+            isPlaying: isPlaying,
+            onPlay: { appState.toggleVideoPreview(of: video) }
+        ) {
+            TrackArtwork(track: video, appState: appState, symbol: video.videoKind.iconName)
         }
-        .contentShape(Rectangle())
-        .onTapGesture(count: 2, perform: onPlay)
-        .simultaneousGesture(TapGesture().onEnded { onSelect?() })
-        .onHover { hovering in
-            withAnimation(.easeOut(duration: 0.15)) {
-                isHovered = hovering
-            }
-        }
+        .mediaItemGestures(
+            onSelect: { appState.selectTrackFromClick(video, in: []) },
+            onOpen: { appState.toggleVideoPreview(of: video) }
+        )
         .contextMenu {
-            VideoContextMenuItems(video: video, isPlaying: isPlaying, onPlay: onPlay, onEdit: onEdit, onDelete: onDelete)
-        }
-        .task(id: video.id) {
-            guard let mountPath else { return }
-            await artworkCache.loadArtwork(for: video, mountPath: mountPath)
+            VideoContextMenuItems(video: video, appState: appState, playlist: playlist)
         }
     }
 }
 
-public struct VideoRowView: View {
-    public let video: iPodTrack
-    public let index: Int
-    public let mountPath: URL?
-    @ObservedObject var artworkCache: ArtworkCache
-    public var isSelected: Bool = false
-    public let isPlaying: Bool
-    public var onSelect: (() -> Void)? = nil
-    public let onPlay: () -> Void
-    public let onEdit: () -> Void
-    public let onDelete: () -> Void
+struct VideoRowView: View {
+    let video: iPodTrack
+    let index: Int
+    let appState: AppState
+    var playlist: iPodPlaylist?
 
-    @State private var isHovered: Bool = false
+    @State private var isHovered = false
 
-    public var body: some View {
-        let loc = LocalizationManager.shared
-        let playTitle = isPlaying ? loc.tr(.pausePreview) : loc.tr(.playPreview)
-        let editTitle = loc.english("Edit Metadata", portuguese: "Editar Metadados")
-        let deleteTitle = loc.english("Delete Video", portuguese: "Excluir Vídeo")
+    var body: some View {
+        let loc = appState.loc
+        let isPlaying = appState.previewVideoTrack?.id == video.id
 
         HStack(spacing: 12) {
-            ZStack {
-                if isHovered || isPlaying {
-                    Button(action: onPlay) {
-                        Image(systemName: isPlaying ? "pause.fill" : "play.fill")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(MonoPodTheme.accentColor)
-                            .frame(width: 24, height: 24)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .help(playTitle)
-                    .accessibilityLabel(playTitle)
-                } else {
-                    Text("\(index)")
-                        .font(.system(size: 12).monospacedDigit())
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .frame(width: 28, alignment: .trailing)
+            LibraryPlayIndicator(
+                index: index,
+                isHovered: isHovered,
+                isActive: isPlaying,
+                isPlaying: isPlaying,
+                onPlay: { appState.toggleVideoPreview(of: video) }
+            )
 
-            VideoArtworkView(image: artworkCache.artwork(for: video), kind: video.videoKind, cornerRadius: MonoPodTheme.smallRadius)
-                .frame(width: 64, height: 36)
+            TrackArtwork(track: video, appState: appState, symbol: video.videoKind.iconName, cornerRadius: MonoPodTheme.badgeRadius)
+                .frame(width: 64, height: LibraryLayout.rowArtworkSize)
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(video.title)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(isSelected || isPlaying ? AnyShapeStyle(MonoPodTheme.accentColor) : AnyShapeStyle(.primary))
-                    .lineLimit(1)
+            LibraryRowTitle(title: video.title, subtitle: video.videoSubtitle, isActive: isPlaying)
 
-                if let subtitle = video.videoSubtitle {
-                    Text(subtitle)
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            Label(video.videoKind.displayTitle(loc: loc), systemImage: video.videoKind.iconName)
+            Label(loc.english(video.videoKind.titleEN, portuguese: video.videoKind.titlePT), systemImage: video.videoKind.iconName)
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .frame(width: 110, alignment: .leading)
 
-            Text(video.formattedDuration)
-                .font(.system(size: 12).monospacedDigit())
-                .foregroundStyle(.secondary)
-                .frame(width: 64, alignment: .trailing)
+            LibraryRowValue(video.formattedDuration, width: 64)
 
-            Text(video.fileFormat.uppercased())
-                .font(.system(size: 11, weight: .medium, design: .monospaced))
-                .foregroundStyle(.secondary)
-                .frame(width: 56, alignment: .trailing)
+            LibraryRowValue(video.fileFormat.uppercased(), width: 56)
 
-            HStack(spacing: 4) {
-                Button(action: onEdit) {
-                    Image(systemName: "pencil")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 24, height: 24)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help(editTitle)
-                .accessibilityLabel(editTitle)
-
-                Button(action: onDelete) {
-                    Image(systemName: "trash")
-                        .font(.system(size: 12))
-                        .foregroundStyle(Color(nsColor: .systemRed))
-                        .frame(width: 24, height: 24)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help(deleteTitle)
-                .accessibilityLabel(deleteTitle)
+            LibraryMoreMenu {
+                VideoContextMenuItems(video: video, appState: appState, playlist: playlist)
             }
-            .frame(width: 56, alignment: .trailing)
-            .opacity(isHovered || isSelected ? 1 : 0)
         }
-        .padding(.horizontal, 8)
-        .frame(height: 44)
-        .background(
-            RoundedRectangle(cornerRadius: MonoPodTheme.smallRadius, style: .continuous)
-                .fill(isSelected ? MonoPodTheme.accentColor.opacity(0.16) : (isHovered ? Color.primary.opacity(0.04) : Color.clear))
+        .libraryRow(isSelected: appState.isTrackSelected(video)) { isHovered = $0 }
+        .mediaItemGestures(
+            onSelect: { appState.selectTrackFromClick(video, in: []) },
+            onOpen: { appState.toggleVideoPreview(of: video) }
         )
-        .contentShape(Rectangle())
-        .onTapGesture(count: 2, perform: onPlay)
-        .simultaneousGesture(TapGesture().onEnded { onSelect?() })
-        .onHover { isHovered = $0 }
         .contextMenu {
-            VideoContextMenuItems(video: video, isPlaying: isPlaying, onPlay: onPlay, onEdit: onEdit, onDelete: onDelete)
+            VideoContextMenuItems(video: video, appState: appState, playlist: playlist)
         }
-        .task(id: video.id) {
-            guard let mountPath else { return }
-            await artworkCache.loadArtwork(for: video, mountPath: mountPath)
-        }
-    }
-}
-
-private struct VideoArtworkView: View {
-    let image: NSImage?
-    let kind: VideoKind
-    let cornerRadius: CGFloat
-
-    var body: some View {
-        ZStack {
-            if let image {
-                Image(nsImage: image)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
-            } else {
-                Rectangle()
-                    .fill(.quaternary)
-                    .overlay(
-                        Image(systemName: kind.iconName)
-                            .font(.system(size: cornerRadius > MonoPodTheme.smallRadius ? 28 : 13))
-                            .foregroundStyle(.tertiary)
-                    )
-            }
-        }
-        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
-        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .strokeBorder(MonoPodTheme.subtleBorder, lineWidth: 0.5)
-        )
-        .accessibilityHidden(true)
     }
 }
 
 private struct VideoContextMenuItems: View {
     let video: iPodTrack
-    let isPlaying: Bool
-    let onPlay: () -> Void
-    let onEdit: () -> Void
-    let onDelete: () -> Void
+    let appState: AppState
+    let playlist: iPodPlaylist?
 
     var body: some View {
-        let loc = LocalizationManager.shared
-        Button(action: onPlay) {
+        let loc = appState.loc
+        let isPlaying = appState.previewVideoTrack?.id == video.id
+        Button {
+            appState.toggleVideoPreview(of: video)
+        } label: {
             Label(isPlaying ? loc.tr(.pausePreview) : loc.tr(.videoPreview), systemImage: isPlaying ? "pause.fill" : "play.fill")
         }
 
-        VideoPlaylistMenu(video: video)
+        VideoPlaylistMenu(video: video, appState: appState)
 
-        Button(action: onEdit) {
+        Button {
+            appState.openEditVideoModal(for: video)
+        } label: {
             Label(loc.english("Edit Metadata…", portuguese: "Editar Metadados…"), systemImage: "pencil")
         }
 
         Button {
-            AppState.shared.selectedTrackIDs = [video.id]
-            AppState.shared.openArtworkSearchModal(scope: .selectedOnly, category: .videos)
+            appState.selectedTrackIDs = [video.id]
+            appState.openArtworkSearchModal(scope: .selectedOnly, category: .videos)
         } label: {
             Label(loc.english("Find Poster Online…", portuguese: "Buscar Pôster Online…"), systemImage: "sparkles")
         }
 
         Divider()
 
-        Button(role: .destructive, action: onDelete) {
+        if let playlist {
+            Button(role: .destructive) {
+                appState.removeTrackFromPlaylist(trackID: video.id, playlist: playlist)
+            } label: {
+                Label(loc.tr(.removeFromPlaylist), systemImage: "minus.circle")
+            }
+        }
+
+        Button(role: .destructive) {
+            appState.confirmDeleteTrack(track: video)
+        } label: {
             Label(loc.english("Delete Video…", portuguese: "Excluir Vídeo…"), systemImage: "trash")
         }
     }
@@ -535,9 +315,9 @@ private struct VideoContextMenuItems: View {
 
 private struct VideoPlaylistMenu: View {
     let video: iPodTrack
+    let appState: AppState
 
     var body: some View {
-        let appState = AppState.shared
         let loc = appState.loc
         let playlists = appState.videoPlaylistsList
         Menu {
@@ -573,18 +353,13 @@ private struct VideoPlaylistMenu: View {
     }
 }
 
-private extension VideoKind {
+extension VideoKind {
     var usesPosterArtwork: Bool {
         self == .movie || self == .tvShow
     }
 
     var artworkAspectRatio: CGFloat {
         usesPosterArtwork ? 2.0 / 3.0 : 16.0 / 9.0
-    }
-
-    @MainActor
-    func displayTitle(loc: LocalizationManager) -> String {
-        loc.language == .portuguese ? titlePT : titleEN
     }
 }
 

@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 
 public struct ReverseSyncModalView: View {
-    @ObservedObject var appState: AppState
+    @Bindable var appState: AppState
 
     @State private var destinationFolder: URL
     @State private var destinationMode: ReverseSyncDestinationMode = .folderAndAppleMusic
@@ -144,7 +144,7 @@ public struct ReverseSyncModalView: View {
                 .labelsHidden()
 
                 if let sampleTrack = appState.reverseSyncScope?.tracks.first {
-                    let prefix = appState.loc.language == .portuguese ? "Exemplo" : "Example"
+                    let prefix = appState.loc.english("Example", portuguese: "Exemplo")
                     Text("\(prefix): \(folderFormat.previewPath(for: sampleTrack))")
                         .font(.system(size: 11))
                         .monospaced()
@@ -274,7 +274,7 @@ public struct ReverseSyncModalView: View {
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true
         panel.allowsMultipleSelection = false
-        panel.prompt = appState.loc.language == .portuguese ? "Selecionar Pasta" : "Select Folder"
+        panel.prompt = appState.loc.english("Select Folder", portuguese: "Selecionar Pasta")
         panel.directoryURL = destinationFolder
 
         if panel.runModal() == .OK, let selectedURL = panel.url {

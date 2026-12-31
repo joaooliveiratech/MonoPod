@@ -3,7 +3,7 @@ import AppKit
 
 public struct PodcastEpisodeDetailModalView: View {
     let track: iPodTrack
-    @ObservedObject var appState: AppState
+    @Bindable var appState: AppState
     @Environment(\.dismiss) private var dismiss
 
     public init(track: iPodTrack, appState: AppState) {
@@ -27,14 +27,14 @@ public struct PodcastEpisodeDetailModalView: View {
                             Circle()
                                 .fill(Color.blue)
                                 .frame(width: 7, height: 7)
-                            Text(appState.loc.language == .portuguese ? "Não Ouvido" : "Unplayed")
+                            Text(appState.loc.english("Unplayed", portuguese: "Não Ouvido"))
                                 .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(Color.blue)
                         } else {
                             Image(systemName: "checkmark")
                                 .font(.system(size: 9, weight: .bold))
                                 .foregroundStyle(.secondary)
-                            Text(appState.loc.language == .portuguese ? "Ouvido" : "Played")
+                            Text(appState.loc.english("Played", portuguese: "Ouvido"))
                                 .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(.secondary)
                         }
@@ -58,7 +58,7 @@ public struct PodcastEpisodeDetailModalView: View {
                         HStack(spacing: 4) {
                             Image(systemName: "film")
                                 .font(.system(size: 9))
-                            Text(appState.loc.language == .portuguese ? "VÍDEO" : "VIDEO")
+                            Text(appState.loc.english("VIDEO", portuguese: "VÍDEO"))
                                 .font(.system(size: 9, weight: .bold))
                         }
                         .padding(.horizontal, 7)
@@ -72,14 +72,14 @@ public struct PodcastEpisodeDetailModalView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(appState.loc.language == .portuguese ? "DESCRIÇÃO DO EPISÓDIO" : "EPISODE DESCRIPTION")
+                    Text(appState.loc.english("EPISODE DESCRIPTION", portuguese: "DESCRIÇÃO DO EPISÓDIO"))
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(.secondary)
 
                     ScrollView {
                         let desc = cleanDescription(track.videoDescription)
                         if desc.isEmpty {
-                            Text(appState.loc.language == .portuguese ? "Nenhuma descrição fornecida para este episódio." : "No description provided for this episode.")
+                            Text(appState.loc.english("No description provided for this episode.", portuguese: "Nenhuma descrição fornecida para este episódio."))
                                 .font(.system(size: 13))
                                 .foregroundStyle(.secondary)
                                 .italic()
@@ -125,14 +125,14 @@ public struct PodcastEpisodeDetailModalView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "play.fill")
                         .font(.system(size: 11))
-                    Text(appState.loc.language == .portuguese ? "Reproduzir Prévia" : "Play Preview")
+                    Text(appState.loc.english("Play Preview", portuguese: "Reproduzir Prévia"))
                 }
             }
             .buttonStyle(LiquidGlassButton(isProminent: false))
 
             Spacer()
 
-            Button(appState.loc.language == .portuguese ? "Fechar" : "Close") {
+            Button(appState.loc.english("Close", portuguese: "Fechar")) {
                 dismiss()
             }
             .buttonStyle(LiquidGlassButton(isProminent: true))

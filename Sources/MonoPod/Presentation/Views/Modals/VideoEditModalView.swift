@@ -2,7 +2,7 @@ import SwiftUI
 
 public struct VideoEditModalView: View {
     public let video: iPodTrack
-    @ObservedObject var appState: AppState
+    @Bindable var appState: AppState
 
     @State private var title: String
     @State private var videoKind: VideoKind

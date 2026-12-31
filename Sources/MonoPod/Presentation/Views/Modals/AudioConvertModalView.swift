@@ -1,7 +1,7 @@
 import SwiftUI
 
 public struct AudioConvertModalView: View {
-    @ObservedObject var appState: AppState
+    @Bindable var appState: AppState
 
     @State private var selectedScope: ConvertScope = .all
     @State private var isAutomaticMode: Bool = true
@@ -345,7 +345,7 @@ public struct AudioConvertModalView: View {
                             .padding(.horizontal, 8)
                             .padding(.vertical, 5)
                             .background(isChecked ? MonoPodTheme.accentColor.opacity(0.08) : Color.clear)
-                            .clipShape(RoundedRectangle(cornerRadius: MonoPodTheme.smallRadius, style: .continuous))
+                            .clipShape(RoundedRectangle(cornerRadius: MonoPodTheme.controlRadius, style: .continuous))
                         }
                         .buttonStyle(.plain)
                     }
@@ -401,7 +401,7 @@ public struct AudioConvertModalView: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     HStack(spacing: 6) {
                                         Text(prof.name)
-                                            .font(.system(size: 12.5, weight: selectedManualProfile.id == prof.id ? .semibold : .medium))
+                                            .font(.system(size: 12, weight: selectedManualProfile.id == prof.id ? .semibold : .medium))
                                             .foregroundStyle(.primary)
 
                                         if prof.codec.isLossless {
@@ -455,7 +455,7 @@ public struct AudioConvertModalView: View {
                     .frame(width: 16)
 
                 Text(title)
-                    .font(.system(size: 12.5, weight: selectedScope == scope ? .semibold : .regular))
+                    .font(.system(size: 12, weight: selectedScope == scope ? .semibold : .regular))
                     .foregroundStyle(disabled ? Color.secondary.opacity(0.5) : Color.primary)
 
                 Spacer()

@@ -1,36 +1,22 @@
 import SwiftUI
 
-public struct TrackContextMenu: View {
-    public let track: iPodTrack
-    public let isPlaying: Bool
-    public let onPlay: (() -> Void)?
-    public let onEdit: (() -> Void)?
-    public let onDelete: (() -> Void)?
-    public let onRemoveFromPlaylist: (() -> Void)?
+struct TrackContextMenu: View {
+    let track: iPodTrack
+    let queue: [iPodTrack]
+    let appState: AppState
+    var playlist: iPodPlaylist?
 
-    public init(
-        track: iPodTrack,
-        isPlaying: Bool = false,
-        onPlay: (() -> Void)? = nil,
-        onEdit: (() -> Void)? = nil,
-        onDelete: (() -> Void)? = nil,
-        onRemoveFromPlaylist: (() -> Void)? = nil
-    ) {
-        self.track = track
-        self.isPlaying = isPlaying
-        self.onPlay = onPlay
-        self.onEdit = onEdit
-        self.onDelete = onDelete
-        self.onRemoveFromPlaylist = onRemoveFromPlaylist
-    }
+    var body: some View {
+        let loc = appState.loc
+        let isPlaying = appState.player.currentTrack?.id == track.id && appState.player.isPlaying
+        let isMultiSelection = appState.selectedTrackIDs.count > 1 && appState.selectedTrackIDs.contains(track.id)
 
-    public var body: some View {
         Group {
             Button {
-                onPlay?()
+                appState.togglePlayback(of: track, inQueue: queue)
             } label: {
                 Label(
-                    isPlaying ? LocalizationManager.shared.tr(.pausePreview) : LocalizationManager.shared.tr(.playPreview),
+                    isPlaying ? loc.tr(.pausePreview) : loc.tr(.playPreview),
                     systemImage: isPlaying ? "pause.fill" : "play.fill"
                 )
             }
@@ -39,21 +25,21 @@ public struct TrackContextMenu: View {
 
             Menu {
                 Button {
-                    AppState.shared.isNewPlaylistModalPresented = true
+                    appState.isNewPlaylistModalPresented = true
                 } label: {
-                    Label(LocalizationManager.shared.tr(.newPlaylist), systemImage: "plus")
+                    Label(loc.tr(.newPlaylist), systemImage: "plus")
                 }
 
-                let playlists = AppState.shared.playlistsList
+                let playlists = appState.playlistsList
                 if !playlists.isEmpty {
                     Divider()
                     ForEach(playlists) { pl in
                         let isIn = pl.trackIDs.contains(track.id)
                         Button {
                             if isIn {
-                                AppState.shared.removeTrackFromPlaylist(trackID: track.id, playlist: pl)
+                                appState.removeTrackFromPlaylist(trackID: track.id, playlist: pl)
                             } else {
-                                AppState.shared.addTracksToPlaylist(trackIDs: [track.id], playlist: pl)
+                                appState.addTracksToPlaylist(trackIDs: [track.id], playlist: pl)
                             }
                         } label: {
                             if isIn {
@@ -65,101 +51,99 @@ public struct TrackContextMenu: View {
                     }
                 }
             } label: {
-                Label(LocalizationManager.shared.tr(.addToPlaylist), systemImage: "text.badge.plus")
+                Label(loc.tr(.addToPlaylist), systemImage: "text.badge.plus")
             }
 
             if !track.artist.isEmpty {
                 Button {
-                    AppState.shared.selectedArtist = track.artist
-                    AppState.shared.selectedTab = .artists
+                    appState.clearFilters()
+                    appState.selectedArtist = track.artist
+                    appState.selectedTab = .artists
                 } label: {
-                    Label(LocalizationManager.shared.tr(.goToArtist), systemImage: "music.mic")
+                    Label(loc.tr(.goToArtist), systemImage: "music.mic")
                 }
             }
 
             if !track.album.isEmpty {
                 Button {
-                    AppState.shared.selectedAlbum = track.album
-                    AppState.shared.selectedTab = .albums
+                    appState.clearFilters()
+                    appState.selectedAlbum = track.album
+                    appState.selectedTab = .albums
                 } label: {
-                    Label(LocalizationManager.shared.tr(.goToAlbum), systemImage: "opticaldisc")
+                    Label(loc.tr(.goToAlbum), systemImage: "opticaldisc")
                 }
             }
 
             Button {
-                AppState.shared.selectedTrackIDs = [track.id]
+                appState.selectedTrackIDs = [track.id]
                 let category: ArtworkSearchMediaCategory = track.isAudiobook ? .audiobooks : (track.isVideo ? .videos : (track.isPodcast ? .podcasts : .music))
-                AppState.shared.openArtworkSearchModal(scope: .selectedOnly, category: category)
+                appState.openArtworkSearchModal(scope: .selectedOnly, category: category)
             } label: {
-                Label(LocalizationManager.shared.tr(.searchArtworkHD), systemImage: "sparkles.rectangle.stack")
+                Label(loc.tr(.searchArtworkHD), systemImage: "sparkles.rectangle.stack")
             }
 
             Divider()
 
             Button {
-                AppState.shared.openLyricsViewer(for: track)
+                appState.openLyricsViewer(for: track)
             } label: {
-                Label(LocalizationManager.shared.tr(.viewLyrics), systemImage: "quote.bubble")
+                Label(loc.tr(.viewLyrics), systemImage: "quote.bubble")
             }
 
             Button {
-                AppState.shared.openEditModal(for: track, tab: 1)
+                appState.openEditModal(for: track, tab: 1)
             } label: {
-                Label(LocalizationManager.shared.tr(.editLyrics), systemImage: "square.and.pencil")
+                Label(loc.tr(.editLyrics), systemImage: "square.and.pencil")
             }
 
             Divider()
 
             Button {
-                if AppState.shared.selectedTrackIDs.contains(track.id) && AppState.shared.selectedTrackIDs.count > 1 {
-                    let tracks = AppState.shared.currentDisplayedTracks.filter { AppState.shared.selectedTrackIDs.contains($0.id) }
-                    AppState.shared.openReverseSyncModal(for: tracks)
+                if isMultiSelection {
+                    let tracks = appState.currentDisplayedTracks.filter { appState.selectedTrackIDs.contains($0.id) }
+                    appState.openReverseSyncModal(for: tracks)
                 } else {
-                    AppState.shared.openReverseSyncModal(for: [track])
+                    appState.openReverseSyncModal(for: [track])
                 }
             } label: {
-                Label(LocalizationManager.shared.tr(.exportToMac), systemImage: "arrow.down.to.line.compact")
+                Label(loc.tr(.exportToMac), systemImage: "arrow.down.to.line.compact")
             }
 
-            if let onRemoveFromPlaylist {
+            if let playlist {
                 Divider()
                 Button(role: .destructive) {
-                    onRemoveFromPlaylist()
+                    appState.removeTrackFromPlaylist(trackID: track.id, playlist: playlist)
                 } label: {
-                    Label(LocalizationManager.shared.tr(.removeFromPlaylist), systemImage: "minus.circle")
+                    Label(loc.tr(.removeFromPlaylist), systemImage: "minus.circle")
                 }
             }
 
-            if let onEdit {
-                Divider()
-                let isMulti = AppState.shared.selectedTrackIDs.contains(track.id) && AppState.shared.selectedTrackIDs.count > 1
-                if isMulti {
-                    Button {
-                        AppState.shared.openBatchEditModal()
-                    } label: {
-                        let count = AppState.shared.selectedTrackIDs.count
-                        let isPT = LocalizationManager.shared.language == .portuguese
-                        Label(
-                            isPT ? "Editar \(count) Músicas em Lote..." : "Batch Edit \(count) Songs...",
-                            systemImage: "square.stack.3d.up"
-                        )
-                    }
-                } else {
-                    Button {
-                        onEdit()
-                    } label: {
-                        Label(LocalizationManager.shared.tr(.editSongTitle), systemImage: "pencil")
-                    }
+            Divider()
+
+            if isMultiSelection {
+                let count = appState.selectedTrackIDs.count
+                Button {
+                    appState.openBatchEditModal()
+                } label: {
+                    Label(
+                        loc.english("Batch Edit \(count) Songs…", portuguese: "Editar \(count) Músicas em Lote…"),
+                        systemImage: "square.stack.3d.up"
+                    )
+                }
+            } else {
+                Button {
+                    appState.openEditModal(for: track)
+                } label: {
+                    Label(loc.tr(.editSongTitle), systemImage: "pencil")
                 }
             }
 
-            if let onDelete {
-                Divider()
-                Button(role: .destructive) {
-                    onDelete()
-                } label: {
-                    Label(LocalizationManager.shared.tr(.deleteTrack), systemImage: "trash")
-                }
+            Divider()
+
+            Button(role: .destructive) {
+                appState.confirmDeleteTrack(track: track)
+            } label: {
+                Label(loc.tr(.deleteTrack), systemImage: "trash")
             }
         }
     }

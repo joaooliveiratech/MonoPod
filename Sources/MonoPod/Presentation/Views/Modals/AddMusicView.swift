@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 public struct AddMusicView: View {
-    @ObservedObject var appState: AppState
+    @Bindable var appState: AppState
     @State private var isCollectingFiles = false
 
     public init(appState: AppState) {
@@ -27,14 +27,14 @@ public struct AddMusicView: View {
         MonoPodSheet(
             title: isAudiobookMode ? loc.tr(.addAudiobooks) : loc.tr(.addSongs),
             subtitle: isAudiobookMode
-                ? loc.bilingual("Select audiobooks (.m4b) to transfer and sync with your iPod.", "Selecione audiolivros (.m4b) para transferir e sincronizar com seu iPod.")
-                : loc.bilingual("Select audio files to transfer and sync with your iPod.", "Selecione arquivos de áudio para transferir e sincronizar com seu iPod."),
+                ? loc.english("Select audiobooks (.m4b) to transfer and sync with your iPod.", portuguese: "Selecione audiolivros (.m4b) para transferir e sincronizar com seu iPod.")
+                : loc.english("Select audio files to transfer and sync with your iPod.", portuguese: "Selecione arquivos de áudio para transferir e sincronizar com seu iPod."),
             systemImage: isAudiobookMode ? "book.fill" : "music.note",
             size: .large
         ) {
             if appState.isImporting {
                 SheetProgressStatus(
-                    title: loc.bilingual("Importing to iPod…", "Importando para o iPod…"),
+                    title: loc.english("Importing to iPod…", portuguese: "Importando para o iPod…"),
                     detail: appState.importStatusText,
                     progress: appState.importProgress
                 )
@@ -43,12 +43,12 @@ public struct AddMusicView: View {
                     ImportDropZone(
                         systemImage: isAudiobookMode ? "books.vertical" : "waveform.badge.plus",
                         title: files.isEmpty
-                            ? loc.bilingual("Drop audio files or folders here", "Arraste arquivos de áudio ou pastas aqui")
-                            : loc.bilingual("Add more files", "Adicionar mais arquivos"),
+                            ? loc.english("Drop audio files or folders here", portuguese: "Arraste arquivos de áudio ou pastas aqui")
+                            : loc.english("Add more files", portuguese: "Adicionar mais arquivos"),
                         message: isAudiobookMode
-                            ? loc.bilingual("M4B audiobooks and other audio formats", "Audiolivros M4B e outros formatos de áudio")
-                            : loc.bilingual("MP3, AAC, ALAC, WAV, AIFF, FLAC, Ogg, CUE and more", "MP3, AAC, ALAC, WAV, AIFF, FLAC, Ogg, CUE e mais"),
-                        buttonTitle: loc.bilingual("Choose Files…", "Escolher Arquivos…"),
+                            ? loc.english("M4B audiobooks and other audio formats", portuguese: "Audiolivros M4B e outros formatos de áudio")
+                            : loc.english("MP3, AAC, ALAC, WAV, AIFF, FLAC, Ogg, CUE and more", portuguese: "MP3, AAC, ALAC, WAV, AIFF, FLAC, Ogg, CUE e mais"),
+                        buttonTitle: loc.english("Choose Files…", portuguese: "Escolher Arquivos…"),
                         isCompact: !files.isEmpty,
                         acceptedTypes: [.fileURL],
                         onChoose: pickFiles,
@@ -61,9 +61,9 @@ public struct AddMusicView: View {
                         if files.contains(where: willConvert) {
                             SheetInlineMessage(
                                 kind: .info,
-                                text: loc.bilingual(
+                                text: loc.english(
                                     "Incompatible audio files will be converted automatically to \(targetProfile?.name ?? "ALAC/AAC") for \(hardwareProfile?.modelName ?? "your iPod").",
-                                    "Arquivos de áudio incompatíveis serão convertidos automaticamente para \(targetProfile?.name ?? "ALAC/AAC") para o \(hardwareProfile?.modelName ?? "seu iPod")."
+                                    portuguese: "Arquivos de áudio incompatíveis serão convertidos automaticamente para \(targetProfile?.name ?? "ALAC/AAC") para o \(hardwareProfile?.modelName ?? "seu iPod")."
                                 )
                             )
                         }
@@ -100,8 +100,8 @@ public struct AddMusicView: View {
 
     private func fileList(_ files: [URL]) -> some View {
         ImportFileListSection(
-            title: loc.bilingual("\(files.count) files ready", "\(files.count) arquivos prontos"),
-            clearTitle: loc.bilingual("Clear All", "Limpar Tudo"),
+            title: loc.english("\(files.count) files ready", portuguese: "\(files.count) arquivos prontos"),
+            clearTitle: loc.english("Clear All", portuguese: "Limpar Tudo"),
             itemCount: files.count,
             maxListHeight: 220,
             onClear: { appState.selectedFilesToImport = [] }
@@ -121,7 +121,7 @@ public struct AddMusicView: View {
 
         return ImportFileRow(
             fileName: url.lastPathComponent,
-            removeLabel: loc.bilingual("Remove \(url.lastPathComponent)", "Remover \(url.lastPathComponent)"),
+            removeLabel: loc.english("Remove \(url.lastPathComponent)", portuguese: "Remover \(url.lastPathComponent)"),
             onRemove: { appState.selectedFilesToImport.removeAll { $0 == url } }
         ) {
             Image(systemName: convertsOnImport ? "arrow.triangle.2.circlepath" : "music.note")
@@ -155,10 +155,10 @@ public struct AddMusicView: View {
     }
 
     private func importButtonTitle(count: Int) -> String {
-        guard count > 0 else { return loc.bilingual("Import to iPod", "Importar para o iPod") }
+        guard count > 0 else { return loc.english("Import to iPod", portuguese: "Importar para o iPod") }
         return count == 1
-            ? loc.bilingual("Import 1 File", "Importar 1 Arquivo")
-            : loc.bilingual("Import \(count) Files", "Importar \(count) Arquivos")
+            ? loc.english("Import 1 File", portuguese: "Importar 1 Arquivo")
+            : loc.english("Import \(count) Files", portuguese: "Importar \(count) Arquivos")
     }
 
     private func handleDrop(_ providers: [NSItemProvider]) {
@@ -174,7 +174,7 @@ public struct AddMusicView: View {
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = true
         panel.allowedContentTypes = ImportFileCollector.contentTypes(for: ImportFileCollector.audioExtensions) + [.audio]
-        panel.prompt = loc.bilingual("Add", "Adicionar")
+        panel.prompt = loc.english("Add", portuguese: "Adicionar")
 
         if panel.runModal() == .OK {
             addFiles(panel.urls)

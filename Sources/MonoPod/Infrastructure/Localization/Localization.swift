@@ -1,5 +1,5 @@
 import Foundation
-import Combine
+import Observation
 
 public enum AppLanguage: String, CaseIterable, Identifiable, Sendable {
     case english = "en"
@@ -31,11 +31,9 @@ public enum L10nKey: Sendable {
     case podcastEpisodes
     case noPodcastsFound
     case noPodcastsDetail
-    case enterPodcastRSS
     case pasteRSSOrAppleLink
     case loadFeed
     case downloadToIPod
-    case downloadingEpisode(String)
     case episodeAlreadyOnIPod
     case markAsPlayed
     case markAsUnplayed
@@ -45,28 +43,17 @@ public enum L10nKey: Sendable {
     case musicVideos
     case allVideos
     case addVideos
-    case convertVideo
     case seasonNumber
     case episodeNumber
     case showTitle
     case episodeTitle
     case videoPreview
-    case captureVideoFrame
-    case searchTVMazePoster
     case noVideosFound
     case noVideosDetail
-    case videoQualityProfile
-    case hardwareConversionProgress(String)
-    case videoUnsupportedDevice
     case colDescription
     case searchVideosPlaceholder
-    case poster
     case settings
-    case storage
-    case used
-    case freeOf(String)
     case refresh
-    case eject
     case ejectTooltip
     case ejectSuccess
     case ejectFailed(String)
@@ -82,8 +69,6 @@ public enum L10nKey: Sendable {
     case searchPlaceholder
     case addSongs
     case convertAudio
-    case viewModeList
-    case viewModeGrid
 
     case colIndex
     case colTitle
@@ -102,8 +87,6 @@ public enum L10nKey: Sendable {
     case playlistEmpty
 
     case backToAlbums
-    case backToArtists
-    case backToPlaylists
     case albumPlural(Int)
     case trackPlural(Int)
     case minPlural(Int)
@@ -134,8 +117,6 @@ public enum L10nKey: Sendable {
     case trackGenre
     case trackComposer
     case trackYear
-    case trackNumberLabel
-    case discNumberLabel
     case trackRating
     case artworkSection
     case changeArtwork
@@ -146,7 +127,6 @@ public enum L10nKey: Sendable {
     case searchArtworkScopeMissing
     case searchArtworkScopeSelected
     case searchArtworkScopeAll
-    case searchArtworkProviders
     case searchArtworkStart
     case searchArtworkSearching(String)
     case searchArtworkProgress(Int, Int, Int)
@@ -176,7 +156,6 @@ public enum L10nKey: Sendable {
     case closePreview
 
     case lyrics
-    case lyricsViewerTitle
     case lyricsTabMetadata
     case lyricsTabLyrics
     case lyricsPlaceholder
@@ -189,10 +168,8 @@ public enum L10nKey: Sendable {
     case viewLyrics
     case ipodLyricsTip
     case lyricsLoading
-    case lyricsSavedSuccess
 
     case settingsTitle
-    case languageSection
     case languageLabel
     case deviceInfoSection
     case hardwareModel
@@ -206,19 +183,12 @@ public enum L10nKey: Sendable {
     case firewireGUID
     case firmwareBuild
     case songsInLibrary
-    case deviceToolsSection
     case restoreBackupButton
-    case restoreBackupDescription
     case exportBackupButton
     case exportBackupSuccess
     case restoreFromFileButton
-    case restoreFromFileSuccess
-    case backupSectionSubtitle
     case restoreConfirmTitle
     case restoreConfirmMessage
-    case restoreSuccessTitle
-    case restoreSuccessMessage
-    case restoreFailedTitle
     case restoreFailedMessage
     case noBackupFound
     case appInfoSection
@@ -231,8 +201,6 @@ public enum L10nKey: Sendable {
     case newPlaylistPrompt
     case playlistNamePlaceholder
     case createPlaylistButton
-    case renamePlaylist
-    case renamePlaylistTitle
     case editPlaylist
     case editPlaylistTitle
     case editPlaylistSubtitle
@@ -242,7 +210,6 @@ public enum L10nKey: Sendable {
     case sortOrderTitle
     case sortOrderAlbum
     case sortOrderArtist
-    case playlistArtworkSection
     case playlistUpdatedSuccess
     case chooseArtwork
     case deletePlaylist
@@ -255,7 +222,6 @@ public enum L10nKey: Sendable {
     case searchSongsPlaceholder
     case selectSongsToAdd
     case playlistCreatedSuccess(String)
-    case playlistRenamedSuccess
     case playlistDeletedSuccess
     case songsAddedToPlaylistSuccess(Int)
     case songRemovedFromPlaylistSuccess
@@ -271,7 +237,6 @@ public enum L10nKey: Sendable {
     case addTracksError(String)
     case removeTrackError(String)
 
-    case menuFile
     case menuControls
     case menuView
     case menuNewPlaylist
@@ -291,16 +256,13 @@ public enum L10nKey: Sendable {
     case menuSyncNow
     case menuGetInfo
 
-
     case audiobooks
     case noAudiobooksFound
     case noAudiobooksDetail
     case addAudiobooks
     case playbackSpeed
-    case bookmarkPosition
     case resumeFromBookmark
     case resetBookmark
-    case markAsCompleted
     case bookmarkedAt(String)
     case editAudiobookTitle
     case editAudiobookSubtitle
@@ -315,9 +277,6 @@ public enum L10nKey: Sendable {
     // Reverse Sync
     case reverseSync
     case exportToMac
-    case exportToAppleMusic
-    case exportSelectedSongs
-    case exportAllSongs
     case exportAlbum
     case exportPlaylist
     case reverseSyncTitle
@@ -326,7 +285,6 @@ public enum L10nKey: Sendable {
     case destinationFolder
     case chooseFolder
     case folderStructure
-    case importToAppleMusicToggle
     case createAppleMusicPlaylistToggle
     case appleMusicPlaylistName
     case embedArtworkLyricsToggle
@@ -348,11 +306,9 @@ public enum L10nKey: Sendable {
     case duplicateDetectorSubtitle
     case scanDuplicates
     case scanningDuplicates
-    case scanningFiles
     case noDuplicatesFoundTitle
     case noDuplicatesFoundSubtitle
     case identicalFileMatch
-    case sameTitleAndDurationMatch
     case keeperBadge
     case duplicateBadge
     case swapKeeperTooltip
@@ -366,12 +322,9 @@ public enum L10nKey: Sendable {
     case filterIdenticalOnly
     case filterMetadataOnly
     case menuFindDuplicates
-    case scanDuplicatesTooltip
     case cleanDuplicatesButton(Int, String)
-    case keepBestQuality
 
     // S.M.A.R.T. HDD / Flash Inspector
-    case diskHealthInspector
     case diskHealthInspectorTitle
     case diskHealthInspectorSubtitle
     case reallocatedSectorsTitle
@@ -387,19 +340,17 @@ public enum L10nKey: Sendable {
     case diagnosticAssistantTitle
     case logManualDiagnostics
     case refreshDiagnostics
-    case backupRecommended
-    case storageTechnologyLabel
-    case healthStatusLabel
     case menuDiskHealth
 }
 
 @MainActor
-public final class LocalizationManager: ObservableObject {
+@Observable
+public final class LocalizationManager {
     public static let shared = LocalizationManager()
 
     private let userDefaultsKey = "monopod_language_preference"
 
-    @Published public var language: AppLanguage {
+    public var language: AppLanguage {
         didSet {
             UserDefaults.standard.set(language.rawValue, forKey: userDefaultsKey)
         }
@@ -423,11 +374,20 @@ public final class LocalizationManager: ObservableObject {
         }
     }
 
-    public func english(_ english: String, portuguese: String) -> String {
-        language == .portuguese ? portuguese : english
+    public func count(
+        _ value: Int,
+        english: (one: String, other: String),
+        portuguese: (one: String, other: String)
+    ) -> String {
+        let nouns = language == .portuguese ? portuguese : english
+        return "\(value) \(value == 1 ? nouns.one : nouns.other)"
     }
 
-    public func bilingual(_ english: String, _ portuguese: String) -> String {
+    public func videoCount(_ value: Int) -> String {
+        count(value, english: ("video", "videos"), portuguese: ("vídeo", "vídeos"))
+    }
+
+    public func english(_ english: String, portuguese: String) -> String {
         language == .portuguese ? portuguese : english
     }
 
@@ -446,11 +406,9 @@ public final class LocalizationManager: ObservableObject {
         case .podcastEpisodes: return "Episodes"
         case .noPodcastsFound: return "No Podcasts on iPod"
         case .noPodcastsDetail: return "Add an RSS feed or Apple Podcasts link to download episodes directly to your iPod."
-        case .enterPodcastRSS: return "Podcast Feed RSS URL"
         case .pasteRSSOrAppleLink: return "Paste RSS URL or Apple Podcasts link (e.g. https://podcasts.apple.com/...)"
         case .loadFeed: return "Load Feed"
         case .downloadToIPod: return "Download to iPod"
-        case .downloadingEpisode(let title): return "Downloading \(title)..."
         case .episodeAlreadyOnIPod: return "On iPod"
         case .markAsPlayed: return "Mark as Played"
         case .markAsUnplayed: return "Mark as Unplayed"
@@ -460,27 +418,16 @@ public final class LocalizationManager: ObservableObject {
         case .musicVideos: return "Music Videos"
         case .allVideos: return "All Videos"
         case .addVideos: return "Add Videos"
-        case .convertVideo: return "Convert Video"
         case .seasonNumber: return "Season #"
         case .episodeNumber: return "Episode #"
         case .showTitle: return "Show Title"
         case .episodeTitle: return "Episode Title"
         case .videoPreview: return "Video Preview"
-        case .captureVideoFrame: return "Capture Frame from Video"
-        case .searchTVMazePoster: return "Search Poster on TVMaze"
         case .noVideosFound: return "No Videos Found"
         case .noVideosDetail: return "Videos stored on your iPod will appear here."
-        case .videoQualityProfile: return "Video Profile"
-        case .hardwareConversionProgress(let status): return "Hardware transcoding: \(status)"
-        case .videoUnsupportedDevice: return "Connected iPod does not support video playback."
         case .colDescription: return "Description"
-        case .poster: return "Poster"
         case .settings: return "Settings"
-        case .storage: return "Storage"
-        case .used: return "Used"
-        case .freeOf(let total): return "free of \(total)"
         case .refresh: return "Refresh"
-        case .eject: return "Eject"
         case .ejectTooltip: return "Safely Eject iPod"
         case .ejectSuccess: return "iPod safely ejected! You may disconnect the cable."
         case .ejectFailed(let err): return "Failed to eject iPod: \(err)"
@@ -497,8 +444,6 @@ public final class LocalizationManager: ObservableObject {
         case .searchVideosPlaceholder: return "Search videos, movies, shows..."
         case .addSongs: return "Add Songs"
         case .convertAudio: return "Convert Audio"
-        case .viewModeList: return "List View"
-        case .viewModeGrid: return "Grid View"
 
         case .colIndex: return "#"
         case .colTitle: return "Title"
@@ -517,8 +462,6 @@ public final class LocalizationManager: ObservableObject {
         case .playlistEmpty: return "This playlist is empty"
 
         case .backToAlbums: return "Albums"
-        case .backToArtists: return "All Artists"
-        case .backToPlaylists: return "Playlists"
         case .albumPlural(let n): return "\(n) \(n == 1 ? "album" : "albums")"
         case .trackPlural(let n): return "\(n) \(n == 1 ? "song" : "songs")"
         case .minPlural(let n): return "\(n) min"
@@ -558,8 +501,6 @@ public final class LocalizationManager: ObservableObject {
         case .trackGenre: return "Genre"
         case .trackComposer: return "Composer"
         case .trackYear: return "Year"
-        case .trackNumberLabel: return "Track #"
-        case .discNumberLabel: return "Disc #"
         case .trackRating: return "Rating"
         case .artworkSection: return "Album Artwork"
         case .changeArtwork: return "Change Artwork..."
@@ -570,7 +511,6 @@ public final class LocalizationManager: ObservableObject {
         case .searchArtworkScopeMissing: return "Tracks missing artwork only"
         case .searchArtworkScopeSelected: return "Selected tracks"
         case .searchArtworkScopeAll: return "All tracks in library"
-        case .searchArtworkProviders: return "Sources: Apple Music (up to 1400x1400) & MusicBrainz / Cover Art Archive"
         case .searchArtworkStart: return "Search & Link Artwork"
         case .searchArtworkSearching(let name): return "Searching artwork for \"\(name)\"..."
         case .searchArtworkProgress(let curr, let total, let found): return "\(curr) of \(total) albums scanned • \(found) covers found"
@@ -601,7 +541,6 @@ public final class LocalizationManager: ObservableObject {
         case .closePreview: return "Close Preview"
 
         case .lyrics: return "Lyrics"
-        case .lyricsViewerTitle: return "Lyrics"
         case .lyricsTabMetadata: return "Metadata"
         case .lyricsTabLyrics: return "Lyrics"
         case .lyricsPlaceholder: return "Paste or type song lyrics here..."
@@ -614,10 +553,8 @@ public final class LocalizationManager: ObservableObject {
         case .viewLyrics: return "View Lyrics"
         case .ipodLyricsTip: return "On iPod Classic & Video, press the Center button multiple times on the Now Playing screen to display lyrics."
         case .lyricsLoading: return "Loading lyrics..."
-        case .lyricsSavedSuccess: return "Lyrics updated successfully."
 
         case .settingsTitle: return "Settings"
-        case .languageSection: return "Language / Idioma"
         case .languageLabel: return "App Language"
         case .deviceInfoSection: return "iPod Hardware & Specs"
         case .hardwareModel: return "Model"
@@ -632,22 +569,13 @@ public final class LocalizationManager: ObservableObject {
         case .firmwareBuild: return "Firmware Build"
         case .songsInLibrary: return "Songs in Library"
 
-        case .deviceToolsSection: return "iPod Recovery & Maintenance"
         case .restoreBackupButton: return "Restore Device Backup (iTunesDB.bak)"
-        case .restoreBackupDescription:
-            return "Reverts the iPod library to the authentic backup created before changes were made."
         case .exportBackupButton: return "Export Backup to Mac..."
         case .exportBackupSuccess: return "Backup exported successfully to your Mac!"
         case .restoreFromFileButton: return "Restore Backup from Mac File..."
-        case .restoreFromFileSuccess: return "iPod database restored from Mac file and reloaded!"
-        case .backupSectionSubtitle:
-            return "Save database backups anywhere on your Mac, or restore from local files."
         case .restoreConfirmTitle: return "Restore Database Backup?"
         case .restoreConfirmMessage:
             return "This will restore iTunesDB.bak and overwrite the current database on the connected iPod. All songs from the backup will be recovered."
-        case .restoreSuccessTitle: return "Backup Restored Successfully"
-        case .restoreSuccessMessage: return "The original iPod database was restored and reloaded."
-        case .restoreFailedTitle: return "Restore Failed"
         case .restoreFailedMessage: return "Could not restore the backup database."
         case .noBackupFound: return "No database backup (iTunesDB.bak) found on this iPod."
         case .appInfoSection: return "About MonoPod"
@@ -660,8 +588,6 @@ public final class LocalizationManager: ObservableObject {
         case .newPlaylistPrompt: return "Enter a name for the new playlist."
         case .playlistNamePlaceholder: return "Playlist Name"
         case .createPlaylistButton: return "Create Playlist"
-        case .renamePlaylist: return "Rename Playlist..."
-        case .renamePlaylistTitle: return "Rename Playlist"
         case .editPlaylist: return "Edit Playlist..."
         case .editPlaylistTitle: return "Edit Playlist"
         case .editPlaylistSubtitle: return "Update playlist details, custom cover artwork and track ordering."
@@ -671,7 +597,6 @@ public final class LocalizationManager: ObservableObject {
         case .sortOrderTitle: return "Title"
         case .sortOrderAlbum: return "Album"
         case .sortOrderArtist: return "Artist"
-        case .playlistArtworkSection: return "Playlist Artwork"
         case .playlistUpdatedSuccess: return "Playlist updated successfully."
         case .chooseArtwork: return "Choose Artwork..."
         case .deletePlaylist: return "Delete Playlist..."
@@ -685,7 +610,6 @@ public final class LocalizationManager: ObservableObject {
         case .searchSongsPlaceholder: return "Filter songs..."
         case .selectSongsToAdd: return "Select songs to include in this playlist:"
         case .playlistCreatedSuccess(let name): return "Playlist \"\(name)\" created."
-        case .playlistRenamedSuccess: return "Playlist renamed."
         case .playlistDeletedSuccess: return "Playlist deleted."
         case .songsAddedToPlaylistSuccess(let n): return "\(n) \(n == 1 ? "song" : "songs") added to playlist."
         case .songRemovedFromPlaylistSuccess: return "Song removed from playlist."
@@ -701,7 +625,6 @@ public final class LocalizationManager: ObservableObject {
         case .addTracksError(let err): return "Error adding tracks: \(err)"
         case .removeTrackError(let err): return "Error removing track from playlist: \(err)"
 
-        case .menuFile: return "File"
         case .menuControls: return "Controls"
         case .menuView: return "View"
         case .menuNewPlaylist: return "New Playlist..."
@@ -721,16 +644,13 @@ public final class LocalizationManager: ObservableObject {
         case .menuSyncNow: return "Sync Device Now"
         case .menuGetInfo: return "Get Info..."
 
-
         case .audiobooks: return "Audiobooks"
         case .noAudiobooksFound: return "No Audiobooks on iPod"
         case .noAudiobooksDetail: return "Audiobooks (.m4b, audio files) stored on your iPod will appear here."
         case .addAudiobooks: return "Add Audiobooks"
         case .playbackSpeed: return "Speed"
-        case .bookmarkPosition: return "Bookmark Position"
         case .resumeFromBookmark: return "Resume"
         case .resetBookmark: return "Reset Bookmark"
-        case .markAsCompleted: return "Mark as Finished"
         case .bookmarkedAt(let pos): return "Bookmarked at \(pos)"
         case .editAudiobookTitle: return "Edit Audiobook Info"
         case .editAudiobookSubtitle: return "Modify audiobook details and artwork stored on your iPod."
@@ -745,9 +665,6 @@ public final class LocalizationManager: ObservableObject {
         // Reverse Sync
         case .reverseSync: return "Reverse Sync"
         case .exportToMac: return "Export to Mac..."
-        case .exportToAppleMusic: return "Export to Apple Music..."
-        case .exportSelectedSongs: return "Export Selected Songs..."
-        case .exportAllSongs: return "Export All Songs..."
         case .exportAlbum: return "Export Album..."
         case .exportPlaylist: return "Export Playlist..."
         case .reverseSyncTitle: return "Reverse Sync: Export from iPod"
@@ -756,7 +673,6 @@ public final class LocalizationManager: ObservableObject {
         case .destinationFolder: return "Destination Folder"
         case .chooseFolder: return "Browse..."
         case .folderStructure: return "Folder Organization"
-        case .importToAppleMusicToggle: return "Add exported tracks to Apple Music"
         case .createAppleMusicPlaylistToggle: return "Create playlist in Apple Music"
         case .appleMusicPlaylistName: return "Playlist Name"
         case .embedArtworkLyricsToggle: return "Embed iPod artwork and lyrics into files"
@@ -778,11 +694,9 @@ public final class LocalizationManager: ObservableObject {
         case .duplicateDetectorSubtitle: return "Scan your iPod library for identical files and songs with matching titles to free up disk space."
         case .scanDuplicates: return "Scan Duplicates"
         case .scanningDuplicates: return "Scanning iPod library for duplicates..."
-        case .scanningFiles: return "Analyzing audio files in /iPod_Control/Music/..."
         case .noDuplicatesFoundTitle: return "No Duplicates Found"
         case .noDuplicatesFoundSubtitle: return "Your iPod library has no duplicate tracks or identical audio files."
         case .identicalFileMatch: return "Identical File (Byte Match)"
-        case .sameTitleAndDurationMatch: return "Same Title & Duration"
         case .keeperBadge: return "Original (Keep)"
         case .duplicateBadge: return "Duplicate (Delete)"
         case .swapKeeperTooltip: return "Set as original to keep"
@@ -798,13 +712,10 @@ public final class LocalizationManager: ObservableObject {
         case .filterIdenticalOnly: return "Identical Files"
         case .filterMetadataOnly: return "Title & Duration"
         case .menuFindDuplicates: return "Find Duplicate Tracks..."
-        case .scanDuplicatesTooltip: return "Scan for duplicate tracks on iPod"
         case .cleanDuplicatesButton(let n, let space):
             return "Clean \(n) \(n == 1 ? "Duplicate" : "Duplicates") (\(space))"
-        case .keepBestQuality: return "Best Quality"
 
         // S.M.A.R.T. HDD / Flash Inspector
-        case .diskHealthInspector: return "Disk Health Inspector"
         case .diskHealthInspectorTitle: return "Disk Health (S.M.A.R.T.)"
         case .diskHealthInspectorSubtitle: return "Inspect S.M.A.R.T. attributes, monitor mechanical drive wear, and verify iFlash / SD card integrity."
         case .reallocatedSectorsTitle: return "Reallocated Sectors"
@@ -820,9 +731,6 @@ public final class LocalizationManager: ObservableObject {
         case .diagnosticAssistantTitle: return "iPod Diagnostic Mode Guide"
         case .logManualDiagnostics: return "Log Values from iPod..."
         case .refreshDiagnostics: return "Refresh Diagnostics"
-        case .backupRecommended: return "Backup Recommended"
-        case .storageTechnologyLabel: return "Storage Technology"
-        case .healthStatusLabel: return "Integrity Status"
         case .menuDiskHealth: return "Disk Health & S.M.A.R.T...."
         }
     }
@@ -842,11 +750,9 @@ public final class LocalizationManager: ObservableObject {
         case .podcastEpisodes: return "Episódios"
         case .noPodcastsFound: return "Nenhum Podcast no iPod"
         case .noPodcastsDetail: return "Cole uma URL de feed RSS ou link do Apple Podcasts para baixar episódios diretamente no seu iPod."
-        case .enterPodcastRSS: return "URL do Feed RSS do Podcast"
         case .pasteRSSOrAppleLink: return "Cole a URL do feed RSS ou link do Apple Podcasts (ex: https://podcasts.apple.com/...)"
         case .loadFeed: return "Carregar Feed"
         case .downloadToIPod: return "Baixar para o iPod"
-        case .downloadingEpisode(let title): return "Baixando \(title)..."
         case .episodeAlreadyOnIPod: return "No iPod"
         case .markAsPlayed: return "Marcar como Ouvido"
         case .markAsUnplayed: return "Marcar como Não Ouvido"
@@ -856,27 +762,16 @@ public final class LocalizationManager: ObservableObject {
         case .musicVideos: return "Videoclipes"
         case .allVideos: return "Todos os Vídeos"
         case .addVideos: return "Adicionar Vídeos"
-        case .convertVideo: return "Converter Vídeo"
         case .seasonNumber: return "Temporada #"
         case .episodeNumber: return "Episódio #"
         case .showTitle: return "Nome da Série"
         case .episodeTitle: return "Título do Episódio"
         case .videoPreview: return "Prévia de Vídeo"
-        case .captureVideoFrame: return "Capturar Frame do Vídeo"
-        case .searchTVMazePoster: return "Buscar Pôster no TVMaze"
         case .noVideosFound: return "Nenhum Vídeo Encontrado"
         case .noVideosDetail: return "Vídeos armazenados no seu iPod aparecerão aqui."
-        case .videoQualityProfile: return "Perfil de Vídeo"
-        case .hardwareConversionProgress(let status): return "Conversão via hardware: \(status)"
-        case .videoUnsupportedDevice: return "O iPod conectado não suporta reprodução de vídeos."
         case .colDescription: return "Descrição"
-        case .poster: return "Pôster"
         case .settings: return "Configurações"
-        case .storage: return "Armazenamento"
-        case .used: return "Usado"
-        case .freeOf(let total): return "livres de \(total)"
         case .refresh: return "Atualizar"
-        case .eject: return "Ejetar"
         case .ejectTooltip: return "Ejetar iPod com Segurança"
         case .ejectSuccess: return "iPod ejetado com segurança! Você pode desconectar o cabo."
         case .ejectFailed(let err): return "Falha ao ejetar iPod: \(err)"
@@ -893,8 +788,6 @@ public final class LocalizationManager: ObservableObject {
         case .searchVideosPlaceholder: return "Buscar vídeos, filmes, séries..."
         case .addSongs: return "Adicionar Músicas"
         case .convertAudio: return "Converter Áudio"
-        case .viewModeList: return "Visualização em Lista"
-        case .viewModeGrid: return "Visualização em Grade"
 
         case .colIndex: return "#"
         case .colTitle: return "Título"
@@ -913,8 +806,6 @@ public final class LocalizationManager: ObservableObject {
         case .playlistEmpty: return "Esta playlist está vazia"
 
         case .backToAlbums: return "Álbuns"
-        case .backToArtists: return "Todos os Artistas"
-        case .backToPlaylists: return "Playlists"
         case .albumPlural(let n): return "\(n) \(n == 1 ? "álbum" : "álbuns")"
         case .trackPlural(let n): return "\(n) \(n == 1 ? "música" : "músicas")"
         case .minPlural(let n): return "\(n) min"
@@ -954,8 +845,6 @@ public final class LocalizationManager: ObservableObject {
         case .trackGenre: return "Gênero"
         case .trackComposer: return "Compositor"
         case .trackYear: return "Ano"
-        case .trackNumberLabel: return "Faixa #"
-        case .discNumberLabel: return "Disco #"
         case .trackRating: return "Avaliação"
         case .artworkSection: return "Capa do Álbum"
         case .changeArtwork: return "Trocar Capa..."
@@ -966,7 +855,6 @@ public final class LocalizationManager: ObservableObject {
         case .searchArtworkScopeMissing: return "Apenas faixas com capa faltando"
         case .searchArtworkScopeSelected: return "Músicas selecionadas"
         case .searchArtworkScopeAll: return "Todas as faixas da biblioteca"
-        case .searchArtworkProviders: return "Bancos de Dados: Apple Music (até 1400x1400) e MusicBrainz / Cover Art Archive"
         case .searchArtworkStart: return "Buscar e Vincular Capas"
         case .searchArtworkSearching(let name): return "Buscando capa para \"\(name)\"..."
         case .searchArtworkProgress(let curr, let total, let found): return "\(curr) de \(total) álbuns verificados • \(found) capas encontradas"
@@ -997,7 +885,6 @@ public final class LocalizationManager: ObservableObject {
         case .closePreview: return "Fechar Prévia"
 
         case .lyrics: return "Letras"
-        case .lyricsViewerTitle: return "Letras da Música"
         case .lyricsTabMetadata: return "Metadados"
         case .lyricsTabLyrics: return "Letras"
         case .lyricsPlaceholder: return "Cole ou digite a letra da música aqui..."
@@ -1010,10 +897,8 @@ public final class LocalizationManager: ObservableObject {
         case .viewLyrics: return "Ver Letras"
         case .ipodLyricsTip: return "No iPod Classic e Video, pressione o botão Central 3 a 4 vezes na tela Reproduzindo para ver a letra na tela."
         case .lyricsLoading: return "Carregando letras..."
-        case .lyricsSavedSuccess: return "Letras atualizadas com sucesso."
 
         case .settingsTitle: return "Configurações"
-        case .languageSection: return "Idioma / Language"
         case .languageLabel: return "Idioma do Aplicativo"
         case .deviceInfoSection: return "Especificações do iPod"
         case .hardwareModel: return "Modelo"
@@ -1028,22 +913,13 @@ public final class LocalizationManager: ObservableObject {
         case .firmwareBuild: return "Versão do Firmware"
         case .songsInLibrary: return "Faixas na Biblioteca"
 
-        case .deviceToolsSection: return "Recuperação e Manutenção do iPod"
         case .restoreBackupButton: return "Restaurar Backup do Dispositivo (iTunesDB.bak)"
-        case .restoreBackupDescription:
-            return "Restaura a biblioteca do iPod para o backup autêntico criado antes das alterações."
         case .exportBackupButton: return "Exportar Backup para o Mac..."
         case .exportBackupSuccess: return "Backup exportado com sucesso para o Mac!"
         case .restoreFromFileButton: return "Restaurar Backup de Arquivo do Mac..."
-        case .restoreFromFileSuccess: return "Banco de dados restaurado do arquivo e recarregado no iPod!"
-        case .backupSectionSubtitle:
-            return "Salve backups do banco de dados onde desejar no seu Mac ou restaure a partir de arquivos locais."
         case .restoreConfirmTitle: return "Restaurar Backup?"
         case .restoreConfirmMessage:
             return "Isso substituirá o iTunesDB atual pelo arquivo iTunesDB.bak no iPod conectado. Todas as músicas do backup anterior serão recuperadas."
-        case .restoreSuccessTitle: return "Backup Restaurado com Sucesso"
-        case .restoreSuccessMessage: return "O banco de dados original do iPod foi restaurado e recarregado."
-        case .restoreFailedTitle: return "Falha na Restauração"
         case .restoreFailedMessage: return "Não foi possível restaurar o banco de dados do backup."
         case .noBackupFound: return "Nenhum arquivo de backup (iTunesDB.bak) foi encontrado neste iPod."
         case .appInfoSection: return "Sobre o MonoPod"
@@ -1056,8 +932,6 @@ public final class LocalizationManager: ObservableObject {
         case .newPlaylistPrompt: return "Digite um nome para a nova playlist."
         case .playlistNamePlaceholder: return "Nome da Playlist"
         case .createPlaylistButton: return "Criar Playlist"
-        case .renamePlaylist: return "Renomear Playlist..."
-        case .renamePlaylistTitle: return "Renomear Playlist"
         case .editPlaylist: return "Editar Playlist..."
         case .editPlaylistTitle: return "Editar Playlist"
         case .editPlaylistSubtitle: return "Atualize detalhes, capa personalizada e ordenação das faixas."
@@ -1067,7 +941,6 @@ public final class LocalizationManager: ObservableObject {
         case .sortOrderTitle: return "Título"
         case .sortOrderAlbum: return "Álbum"
         case .sortOrderArtist: return "Artista"
-        case .playlistArtworkSection: return "Capa da Playlist"
         case .playlistUpdatedSuccess: return "Playlist atualizada com sucesso."
         case .chooseArtwork: return "Escolher Capa..."
         case .deletePlaylist: return "Excluir Playlist..."
@@ -1081,7 +954,6 @@ public final class LocalizationManager: ObservableObject {
         case .searchSongsPlaceholder: return "Filtrar músicas..."
         case .selectSongsToAdd: return "Selecione as músicas para incluir nesta playlist:"
         case .playlistCreatedSuccess(let name): return "Playlist \"\(name)\" criada."
-        case .playlistRenamedSuccess: return "Playlist renomeada."
         case .playlistDeletedSuccess: return "Playlist excluída."
         case .songsAddedToPlaylistSuccess(let n): return "\(n) \(n == 1 ? "música adicionada" : "músicas adicionadas") à playlist."
         case .songRemovedFromPlaylistSuccess: return "Música removida da playlist."
@@ -1097,7 +969,6 @@ public final class LocalizationManager: ObservableObject {
         case .addTracksError(let err): return "Erro ao adicionar faixas: \(err)"
         case .removeTrackError(let err): return "Erro ao remover faixa da playlist: \(err)"
 
-        case .menuFile: return "Arquivo"
         case .menuControls: return "Controles"
         case .menuView: return "Visualizar"
         case .menuNewPlaylist: return "Nova Playlist..."
@@ -1117,16 +988,13 @@ public final class LocalizationManager: ObservableObject {
         case .menuSyncNow: return "Sincronizar iPod Agora"
         case .menuGetInfo: return "Obter Informações..."
 
-
         case .audiobooks: return "Livros em Áudio"
         case .noAudiobooksFound: return "Nenhum Livro em Áudio no iPod"
         case .noAudiobooksDetail: return "Livros em áudio (.m4b, arquivos de áudio) armazenados no seu iPod aparecerão aqui."
         case .addAudiobooks: return "Adicionar Livros em Áudio"
         case .playbackSpeed: return "Velocidade"
-        case .bookmarkPosition: return "Posição Salva"
         case .resumeFromBookmark: return "Retomar"
         case .resetBookmark: return "Zerar Marcador"
-        case .markAsCompleted: return "Marcar como Concluído"
         case .bookmarkedAt(let pos): return "Marcado em \(pos)"
         case .editAudiobookTitle: return "Editar Detalhes do Audiolivro"
         case .editAudiobookSubtitle: return "Modifique os detalhes do audiolivro e capa armazenados no iPod."
@@ -1141,9 +1009,6 @@ public final class LocalizationManager: ObservableObject {
         // Reverse Sync
         case .reverseSync: return "Sincronização Reversa"
         case .exportToMac: return "Exportar para o Mac..."
-        case .exportToAppleMusic: return "Exportar para o Apple Music..."
-        case .exportSelectedSongs: return "Exportar Músicas Selecionadas..."
-        case .exportAllSongs: return "Exportar Todas as Músicas..."
         case .exportAlbum: return "Exportar Álbum..."
         case .exportPlaylist: return "Exportar Playlist..."
         case .reverseSyncTitle: return "Sincronização Reversa: Exportar do iPod"
@@ -1152,7 +1017,6 @@ public final class LocalizationManager: ObservableObject {
         case .destinationFolder: return "Pasta de Destino"
         case .chooseFolder: return "Procurar..."
         case .folderStructure: return "Organização das Pastas"
-        case .importToAppleMusicToggle: return "Adicionar faixas exportadas ao Apple Music"
         case .createAppleMusicPlaylistToggle: return "Criar playlist no Apple Music"
         case .appleMusicPlaylistName: return "Nome da Playlist"
         case .embedArtworkLyricsToggle: return "Embutir capa e letras do iPod nos arquivos"
@@ -1174,11 +1038,9 @@ public final class LocalizationManager: ObservableObject {
         case .duplicateDetectorSubtitle: return "Busque faixas duplicadas por arquivo idêntico ou mesmo título e duração para liberar espaço no iPod."
         case .scanDuplicates: return "Escanear Duplicadas"
         case .scanningDuplicates: return "Buscando músicas duplicadas no iPod..."
-        case .scanningFiles: return "Analisando arquivos de áudio em /iPod_Control/Music/..."
         case .noDuplicatesFoundTitle: return "Nenhuma Duplicada Encontrada"
         case .noDuplicatesFoundSubtitle: return "Sua biblioteca do iPod não possui faixas duplicadas ou arquivos repetidos."
         case .identicalFileMatch: return "Arquivo Idêntico (Conteúdo Idêntico)"
-        case .sameTitleAndDurationMatch: return "Mesmo Título & Duração"
         case .keeperBadge: return "Original (Manter)"
         case .duplicateBadge: return "Cópia (Remover)"
         case .swapKeeperTooltip: return "Definir esta como versão a manter"
@@ -1194,13 +1056,10 @@ public final class LocalizationManager: ObservableObject {
         case .filterIdenticalOnly: return "Arquivos Idênticos"
         case .filterMetadataOnly: return "Título & Duração"
         case .menuFindDuplicates: return "Buscar Músicas Duplicadas..."
-        case .scanDuplicatesTooltip: return "Escanear faixas duplicadas no iPod"
         case .cleanDuplicatesButton(let n, let space):
             return "Limpar \(n) \(n == 1 ? "Duplicada" : "Duplicadas") (\(space))"
-        case .keepBestQuality: return "Melhor Qualidade"
 
         // S.M.A.R.T. HDD / Flash Inspector
-        case .diskHealthInspector: return "Saúde do Disco"
         case .diskHealthInspectorTitle: return "Diagnóstico de Saúde do Disco (S.M.A.R.T.)"
         case .diskHealthInspectorSubtitle: return "Leia os atributos S.M.A.R.T., monitore o desgaste do HD mecânico e verifique a integridade do adaptador iFlash/SD."
         case .reallocatedSectorsTitle: return "Setores Reallocados (Reallocs)"
@@ -1216,9 +1075,6 @@ public final class LocalizationManager: ObservableObject {
         case .diagnosticAssistantTitle: return "Guia do Modo de Diagnóstico do iPod"
         case .logManualDiagnostics: return "Registrar Valores do iPod..."
         case .refreshDiagnostics: return "Atualizar Diagnóstico"
-        case .backupRecommended: return "Backup Recomendado"
-        case .storageTechnologyLabel: return "Tecnologia de Armazenamento"
-        case .healthStatusLabel: return "Status de Integridade"
         case .menuDiskHealth: return "Diagnóstico de Saúde do Disco (S.M.A.R.T.)..."
         }
     }

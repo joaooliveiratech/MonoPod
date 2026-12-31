@@ -219,60 +219,6 @@ public enum VideoMetadataService {
         )
     }
 
-    // MARK: - iTunes Movie & TV Search API (Posters + Synopses + Genres)
-
-    public static func searchMovies(query: String) async throws -> [MovieSearchResult] {
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty,
-              let url = NetworkClient.buildURL(
-                base: "https://itunes.apple.com/search",
-                queryItems: [
-                    URLQueryItem(name: "term", value: trimmed),
-                    URLQueryItem(name: "media", value: "movie"),
-                    URLQueryItem(name: "entity", value: "movie"),
-                    URLQueryItem(name: "limit", value: "10")
-                ]
-              ) else {
-            return []
-        }
-
-        let (data, _) = try await NetworkClient.shared.fetchData(from: url, accept: "application/json", timeout: 12)
-        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let items = json["results"] as? [[String: Any]] else {
-            return []
-        }
-
-        return items.compactMap { item -> MovieSearchResult? in
-            guard let id = item["trackId"] as? Int,
-                  let title = item["trackName"] as? String else { return nil }
-            let director = (item["artistName"] as? String) ?? ""
-            let genre = (item["primaryGenreName"] as? String) ?? ""
-            let rawSummary = (item["longDescription"] as? String) ?? (item["shortDescription"] as? String) ?? ""
-            let summary = HTMLTextCleaner.clean(rawSummary)
-            let releaseYear = (item["releaseDate"] as? String).flatMap { Int($0.prefix(4)) }
-            let rating = (item["contentAdvisoryRating"] as? String) ?? ""
-            var posterURL: URL? = nil
-            if let art100 = item["artworkUrl100"] as? String {
-                let highRes = art100.replacingOccurrences(
-                    of: #"\d+x\d+bb\.(jpg|png)"#,
-                    with: "1200x1200bb.jpg",
-                    options: .regularExpression
-                )
-                posterURL = URL(string: highRes) ?? URL(string: art100)
-            }
-            return MovieSearchResult(
-                id: id,
-                title: title,
-                director: director,
-                genre: genre,
-                summary: summary,
-                releaseYear: releaseYear,
-                posterURL: posterURL,
-                contentAdvisoryRating: rating
-            )
-        }
-    }
-
     // MARK: - TVMaze API (Public, Zero Auth)
 
     public static func searchTVShows(query: String) async throws -> [TVMazeShowResult] {

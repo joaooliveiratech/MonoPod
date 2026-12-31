@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 
 public struct NewSmartPlaylistModalView: View {
-    @ObservedObject var appState: AppState
+    @Bindable var appState: AppState
 
     @State private var selectedPreset: SmartPlaylistPreset = .recentlyAdded
     @State private var playlistName: String = ""
@@ -127,9 +127,9 @@ public struct NewSmartPlaylistModalView: View {
                 }
                 .padding(12)
                 .background(.quaternary.opacity(0.5))
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: MonoPodTheme.groupRadius, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    RoundedRectangle(cornerRadius: MonoPodTheme.groupRadius, style: .continuous)
                         .strokeBorder(MonoPodTheme.subtleBorder, lineWidth: 0.5)
                 )
             }
@@ -172,7 +172,7 @@ public struct NewSmartPlaylistModalView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(preset.defaultName(isPortuguese: isPortuguese))
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(isSelected ? .primary : .primary.opacity(0.85))
+                        .foregroundStyle(isSelected ? .primary : Color.primary.opacity(0.85))
                         .lineLimit(1)
                     Text(preset.defaultDescription(isPortuguese: isPortuguese))
                         .font(.system(size: 10))
@@ -191,9 +191,9 @@ public struct NewSmartPlaylistModalView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
             .background(isSelected ? Color(nsColor: .systemBlue).opacity(0.12) : Color.primary.opacity(0.03))
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: MonoPodTheme.groupRadius, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                RoundedRectangle(cornerRadius: MonoPodTheme.groupRadius, style: .continuous)
                     .strokeBorder(isSelected ? Color(nsColor: .systemBlue).opacity(0.4) : MonoPodTheme.subtleBorder, lineWidth: 1)
             )
         }

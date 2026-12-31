@@ -8,7 +8,7 @@ MonoPod is engineered with defensive design patterns to ensure that your iPod li
 
 All maintenance, recovery, and diagnostics tools are accessible via **Settings (`⌘,`) > Maintenance**:
 
-![MonoPod Settings & Maintenance View](../img/demo6.png)
+![MonoPod Settings & Maintenance View](../img/settings.png)
 
 ---
 

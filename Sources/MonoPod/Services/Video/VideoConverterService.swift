@@ -65,11 +65,11 @@ public enum VideoPresetMode: String, CaseIterable, Identifiable, Sendable {
     public func title(loc: LocalizationManager) -> String {
         switch self {
         case .auto:
-            return loc.language == .portuguese ? "Automático (Detectado pelo iPod)" : "Auto (Detected from iPod)"
+            return loc.english("Auto (Detected from iPod)", portuguese: "Automático (Detectado pelo iPod)")
         case .classic640x480:
-            return loc.language == .portuguese ? "iPod Classic / Video (640x480 - Alta Fidelidade)" : "iPod Classic / Video (640x480 - High Fidelity)"
+            return loc.english("iPod Classic / Video (640x480 - High Fidelity)", portuguese: "iPod Classic / Video (640x480 - Alta Fidelidade)")
         case .nano320x240:
-            return loc.language == .portuguese ? "iPod Nano 3G/4G/5G (320x240 - Econômico)" : "iPod Nano 3G/4G/5G (320x240 - Compact)"
+            return loc.english("iPod Nano 3G/4G/5G (320x240 - Compact)", portuguese: "iPod Nano 3G/4G/5G (320x240 - Econômico)")
         }
     }
 }
@@ -84,9 +84,9 @@ public enum VideoAspectRatioMode: String, CaseIterable, Identifiable, Sendable {
     public func title(loc: LocalizationManager) -> String {
         switch self {
         case .letterbox:
-            return loc.language == .portuguese ? "Letterbox (Manter proporção original 16:9)" : "Letterbox (Preserve original 16:9)"
+            return loc.english("Letterbox (Preserve original 16:9)", portuguese: "Letterbox (Manter proporção original 16:9)")
         case .panAndScan:
-            return loc.language == .portuguese ? "Pan & Scan (Preencher tela 4:3 do iPod)" : "Pan & Scan (Fill iPod 4:3 screen)"
+            return loc.english("Pan & Scan (Fill iPod 4:3 screen)", portuguese: "Pan & Scan (Preencher tela 4:3 do iPod)")
         }
     }
 }
@@ -161,11 +161,6 @@ public enum VideoConverterService {
     public static let videoExtensions: Set<String> = [
         "mp4", "m4v", "mov", "mkv", "avi", "webm", "wmv", "flv", "ts", "m2ts", "mpg", "mpeg", "3gp"
     ]
-
-    public static func isVideoFile(url: URL) -> Bool {
-        let ext = url.pathExtension.lowercased()
-        return videoExtensions.contains(ext)
-    }
 
     /// Calculates aspect-fit target dimensions ensuring dimensions are even multiples of 2
     public static func calculateAspectFitDimensions(

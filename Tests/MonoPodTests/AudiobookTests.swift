@@ -209,7 +209,6 @@ struct AudiobookTests {
         var device = iPodDevice(name: "Test iPod", mountPath: URL(fileURLWithPath: "/tmp/mock_ipod"))
         device.library = iPodLibrary(tracks: [song, audiobook, podcast, video])
         appState.detector.selectedDevice = device
-        appState.invalidateTrackCache()
 
         // Songs tab / activeTracks should only contain regular songs
         #expect(appState.activeTracks.count == 1)

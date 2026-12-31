@@ -1,7 +1,7 @@
 import SwiftUI
 
 public struct LibraryStatsModalView: View {
-    @ObservedObject var appState: AppState
+    @Bindable var appState: AppState
 
     public init(appState: AppState) {
         self.appState = appState
@@ -162,7 +162,7 @@ public struct LibraryStatsModalView: View {
                                 Text(isPortuguese
                                      ? "Economia estimada convertendo Lossless/Hi-Res para AAC 256 kbps: ~\(ByteCountFormatter.string(fromByteCount: estimatedAAC256SavingsBytes, countStyle: .file))"
                                      : "Estimated space savings converting Lossless/Hi-Res to AAC 256 kbps: ~\(ByteCountFormatter.string(fromByteCount: estimatedAAC256SavingsBytes, countStyle: .file))")
-                                    .font(.system(size: 11.5))
+                                    .font(.system(size: 11))
                                     .foregroundStyle(.secondary)
                             }
                         }
@@ -194,7 +194,7 @@ public struct LibraryStatsModalView: View {
                                     Text(totalPlays > 0
                                          ? (isPortuguese ? "\(artist.plays) plays • \(artist.tracks) faixas" : "\(artist.plays) plays • \(artist.tracks) tracks")
                                          : (isPortuguese ? "\(artist.tracks) faixas" : "\(artist.tracks) tracks"))
-                                        .font(.system(size: 11.5, design: .monospaced))
+                                        .font(.system(size: 11, design: .monospaced))
                                         .foregroundStyle(.secondary)
                                 }
                                 .padding(.horizontal, 14)
@@ -218,7 +218,7 @@ public struct LibraryStatsModalView: View {
 
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(track.title)
-                                            .font(.system(size: 12.5, weight: .semibold))
+                                            .font(.system(size: 12, weight: .semibold))
                                             .lineLimit(1)
                                         Text(track.artist)
                                             .font(.system(size: 11))

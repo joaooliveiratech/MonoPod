@@ -1,9 +1,21 @@
 import SwiftUI
 
 @main
+enum MonoPodLauncher {
+    @MainActor
+    static func main() {
+        #if DEBUG
+        if let outputDirectory = TourCapture.outputDirectory(in: CommandLine.arguments) {
+            TourCapture.run(outputDirectory: outputDirectory)
+        }
+        #endif
+        MonoPodApp.main()
+    }
+}
+
 struct MonoPodApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @StateObject private var appState = AppState.shared
+    @State private var appState = AppState.shared
 
     var body: some Scene {
         WindowGroup {
@@ -26,14 +38,14 @@ struct MonoPodApp: App {
                 .keyboardShortcut("n", modifiers: .command)
                 .disabled(appState.detector.selectedDevice == nil)
 
-                Button(appState.loc.language == .portuguese ? "Nova Playlist Inteligente..." : "New Smart Playlist...") {
+                Button(appState.loc.english("New Smart Playlist...", portuguese: "Nova Playlist Inteligente...")) {
                     appState.openNewSmartPlaylistModal()
                 }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
                 .disabled(appState.detector.selectedDevice == nil)
 
                 if let dev = appState.detector.selectedDevice, dev.hardwareProfile.supportsVideo {
-                    Button(appState.loc.language == .portuguese ? "Nova Playlist de Vídeo..." : "New Video Playlist...") {
+                    Button(appState.loc.english("New Video Playlist...", portuguese: "Nova Playlist de Vídeo...")) {
                         appState.openNewVideoPlaylistModal()
                     }
                     .keyboardShortcut("n", modifiers: [.command, .option])
@@ -75,13 +87,13 @@ struct MonoPodApp: App {
             CommandGroup(after: .pasteboard) {
                 Divider()
 
-                Button(appState.loc.language == .portuguese ? "Selecionar Tudo" : "Select All") {
+                Button(appState.loc.english("Select All", portuguese: "Selecionar Tudo")) {
                     appState.selectAllTracks()
                 }
                 .keyboardShortcut("a", modifiers: .command)
                 .disabled(appState.detector.selectedDevice == nil)
 
-                Button(appState.loc.language == .portuguese ? "Desmarcar Seleção" : "Deselect All") {
+                Button(appState.loc.english("Deselect All", portuguese: "Desmarcar Seleção")) {
                     appState.clearTrackSelection()
                 }
                 .keyboardShortcut("a", modifiers: [.command, .shift])
@@ -153,8 +165,7 @@ struct MonoPodApp: App {
                 Divider()
 
                 Button(appState.loc.tr(.menuSearch)) {
-                    // Quick focus search
-                    appState.searchQuery = ""
+                    appState.focusSearch()
                 }
                 .keyboardShortcut("f", modifiers: .command)
 
@@ -213,7 +224,7 @@ struct MonoPodApp: App {
 }
 
 struct MonoPodMenuBarCompanionView: View {
-    @ObservedObject var appState: AppState
+    @Bindable var appState: AppState
 
     private var isPortuguese: Bool { appState.loc.language == .portuguese }
 

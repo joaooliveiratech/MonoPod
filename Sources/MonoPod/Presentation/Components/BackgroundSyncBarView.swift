@@ -1,7 +1,7 @@
 import SwiftUI
 
 public struct BackgroundSyncBarView: View {
-    @ObservedObject var appState: AppState
+    @Bindable var appState: AppState
 
     public init(appState: AppState) {
         self.appState = appState
@@ -22,7 +22,7 @@ public struct BackgroundSyncBarView: View {
                         let isAnimated = appState.isSyncing || appState.isImporting || appState.isSearchingArtwork || appState.isReverseSyncing
                         Image(systemName: "arrow.triangle.2.circlepath")
                             .font(.system(size: 14, weight: .semibold))
-                            .foregroundColor(MonoPodTheme.accentColor)
+                            .foregroundStyle(MonoPodTheme.accentColor)
                             .rotationEffect(.degrees(isAnimated ? 360 : 0))
                             .animation(.linear(duration: 1.5).repeatForever(autoreverses: false), value: isAnimated)
                     }
@@ -30,7 +30,7 @@ public struct BackgroundSyncBarView: View {
                     // Domain badge
                     Text(task.mediaDomain.localizedLabel(isPortuguese: appState.loc.language == .portuguese))
                         .font(.system(size: 10, weight: .bold, design: .rounded))
-                        .foregroundColor(MonoPodTheme.accentColor)
+                        .foregroundStyle(MonoPodTheme.accentColor)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
                         .background(MonoPodTheme.accentColor.opacity(0.12))
@@ -40,13 +40,13 @@ public struct BackgroundSyncBarView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(task.title)
                             .font(.system(size: 12, weight: .semibold, design: .rounded))
-                            .foregroundColor(.primary)
+                            .foregroundStyle(.primary)
                             .lineLimit(1)
 
                         if !task.detail.isEmpty {
                             Text(task.detail)
                                 .font(.system(size: 11))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                                 .lineLimit(1)
                         }
                     }
@@ -61,7 +61,7 @@ public struct BackgroundSyncBarView: View {
 
                         Text("\(Int(min(1.0, max(0.0, task.progress)) * 100))%")
                             .font(.system(size: 11, weight: .bold).monospacedDigit())
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                             .frame(width: 40, alignment: .trailing)
                     } else {
                         ProgressView()
@@ -77,16 +77,16 @@ public struct BackgroundSyncBarView: View {
                             HStack(spacing: 4) {
                                 Image(systemName: "arrow.up.left.and.arrow.down.right")
                                     .font(.system(size: 10))
-                                Text(appState.loc.language == .portuguese ? "Ver Detalhes" : "Details")
+                                Text(appState.loc.english("Details", portuguese: "Ver Detalhes"))
                                     .font(.system(size: 11, weight: .medium))
                             }
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
                             .background(Color.primary.opacity(0.06))
-                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            .clipShape(RoundedRectangle(cornerRadius: MonoPodTheme.badgeRadius, style: .continuous))
                         }
                         .buttonStyle(.plain)
-                        .help(appState.loc.language == .portuguese ? "Abrir detalhes da sincronização" : "Open sync details")
+                        .help(appState.loc.english("Open sync details", portuguese: "Abrir detalhes da sincronização"))
 
                         if task.isCancellable {
                             Button {
@@ -94,7 +94,7 @@ public struct BackgroundSyncBarView: View {
                             } label: {
                                 Image(systemName: "xmark.circle.fill")
                                     .font(.system(size: 14))
-                                    .foregroundColor(.secondary.opacity(0.8))
+                                    .foregroundStyle(.secondary.opacity(0.8))
                             }
                             .buttonStyle(.plain)
                             .help(appState.loc.tr(.cancel))

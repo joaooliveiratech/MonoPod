@@ -6,7 +6,7 @@ XCODE_DEV_DIR ?= /Applications/Xcode.app/Contents/Developer
 LOCAL_BIN_DIR ?= $(HOME)/.local/bin
 VERSION ?= $(shell grep "static let current" Sources/MonoPod/Domain/Version/MonoPodVersion.swift | awk -F'"' '{print $$2}')
 
-.PHONY: all build test icon app run run-cli install install-local release-cask clean
+.PHONY: all build test tour icon app run run-cli install install-local release-cask clean
 
 all: app
 
@@ -15,6 +15,12 @@ build:
 
 test:
 	DEVELOPER_DIR=$(XCODE_DEV_DIR) swift test --arch arm64
+
+tour:
+	@rm -rf .build/tour
+	DEVELOPER_DIR=$(XCODE_DEV_DIR) swift build --arch arm64
+	.build/debug/$(APP_NAME) --tour-capture .build/tour -AppleLocale en_US
+	uv run --with pillow python scripts/tour.py
 
 icon:
 	@echo "==> Gerando AppIcon.iconset e logo.png..."

@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 
 public struct DisconnectedWelcomeView: View {
-    @ObservedObject var appState: AppState
+    @Bindable var appState: AppState
     @State private var isScanningFeedback: Bool = false
 
     public init(appState: AppState) {
@@ -90,7 +90,7 @@ public struct DisconnectedWelcomeView: View {
                         ? "Conecte seu iPod via USB para gerenciar músicas, audiolivros, podcasts e vídeos — ou abra diretamente uma pasta de iPod ou cartão SD iFlash do seu Mac."
                         : "Connect your iPod via USB to manage music, audiobooks, podcasts, and videos — or open any local iPod folder or iFlash SD card directly from your Mac."
                 )
-                .font(.system(size: 13.5))
+                .font(.system(size: 13))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .lineSpacing(3)
@@ -189,7 +189,7 @@ public struct DisconnectedWelcomeView: View {
                     .lineLimit(1)
 
                 Text(detail)
-                    .font(.system(size: 11.5))
+                    .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -220,7 +220,7 @@ public struct DisconnectedWelcomeView: View {
             HStack(spacing: 6) {
                 ForEach(models, id: \.self) { model in
                     Text(model)
-                        .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                        .font(.system(size: 11, weight: .medium, design: .rounded))
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 3.5)

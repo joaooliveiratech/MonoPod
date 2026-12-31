@@ -33,6 +33,7 @@ Icon?
 *.bak
 *.orig
 *.mp4
+!img/demo.mp4
 *.mov
 scratch/
 .env

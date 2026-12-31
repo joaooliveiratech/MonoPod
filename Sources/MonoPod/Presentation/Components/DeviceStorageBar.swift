@@ -7,7 +7,7 @@ public struct DeviceStorageBar: View {
         self.device = device
     }
 
-    @ObservedObject private var loc = LocalizationManager.shared
+    private let loc = LocalizationManager.shared
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -20,7 +20,7 @@ public struct DeviceStorageBar: View {
                     Capsule(style: .continuous)
                         .fill(
                             LinearGradient(
-                                colors: [MonoPodTheme.diskAudioColor, MonoPodTheme.diskAudioColor.opacity(0.85)],
+                                colors: [MonoPodTheme.secondaryAccent, MonoPodTheme.secondaryAccent.opacity(0.85)],
                                 startPoint: .top,
                                 endPoint: .bottom
                             )
@@ -37,11 +37,11 @@ public struct DeviceStorageBar: View {
             HStack(alignment: .center, spacing: 5) {
                 HStack(spacing: 4) {
                     Circle()
-                        .fill(MonoPodTheme.diskAudioColor)
+                        .fill(MonoPodTheme.secondaryAccent)
                         .frame(width: 6, height: 6)
                     Text(device.formattedUsedSpace)
                         .font(.system(size: 11, weight: .medium, design: .rounded))
-                        .foregroundColor(.primary.opacity(0.85))
+                        .foregroundStyle(.primary.opacity(0.85))
                         .lineLimit(1)
                         .fixedSize()
                 }
@@ -52,9 +52,9 @@ public struct DeviceStorageBar: View {
                     Circle()
                         .fill(Color.secondary.opacity(0.25))
                         .frame(width: 6, height: 6)
-                    Text("\(device.formattedFreeSpace) \(loc.language == .portuguese ? "livres" : "free")")
+                    Text("\(device.formattedFreeSpace) \(loc.english("free", portuguese: "livres"))")
                         .font(.system(size: 11, design: .rounded))
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
                 }

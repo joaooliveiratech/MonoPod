@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Modal sheet for inspecting iPod disk S.M.A.R.T. metrics, health status, and verifying flash/mechanical integrity.
 public struct DiskHealthInspectorModalView: View {
-    @ObservedObject var appState: AppState
+    @Bindable var appState: AppState
 
     @State private var isShowingDiagnosticGuide: Bool = false
     @State private var isShowingManualInputSheet: Bool = false
@@ -81,10 +81,10 @@ public struct DiskHealthInspectorModalView: View {
                 .padding(.bottom, 8)
             Text(isPortuguese ? "Lendo atributos de disco e S.M.A.R.T. do iPod..." : "Reading iPod disk attributes and S.M.A.R.T. data...")
                 .font(.system(size: 14, weight: .medium, design: .rounded))
-                .foregroundColor(.primary)
+                .foregroundStyle(.primary)
             Text(isPortuguese ? "Consultando subsistema I/O e registros de diagnóstico..." : "Querying I/O subsystem and diagnostic logs...")
                 .font(.system(size: 12))
-                .foregroundColor(.secondary)
+                .foregroundStyle(.secondary)
             Spacer()
         }
         .frame(minHeight: 280)
@@ -97,7 +97,7 @@ public struct DiskHealthInspectorModalView: View {
             Spacer()
             Image(systemName: "externaldrive.badge.questionmark")
                 .font(.system(size: 48))
-                .foregroundColor(.secondary.opacity(0.5))
+                .foregroundStyle(.secondary.opacity(0.5))
             Text(isPortuguese ? "Nenhum relatório de diagnóstico disponível" : "No diagnostic report available")
                 .font(.system(size: 15, weight: .semibold, design: .rounded))
             Button {
@@ -124,14 +124,14 @@ public struct DiskHealthInspectorModalView: View {
 
                     Image(systemName: report.healthStatus.systemIcon)
                         .font(.system(size: 28, weight: .semibold))
-                        .foregroundColor(report.healthStatus.color)
+                        .foregroundStyle(report.healthStatus.color)
                 }
 
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 8) {
                         Text(report.healthStatus.localizedTitle(isPortuguese: isPortuguese))
                             .font(.system(size: 18, weight: .bold, design: .rounded))
-                            .foregroundColor(.primary)
+                            .foregroundStyle(.primary)
 
                         Text(report.storageTechnology.displayName(isPortuguese: isPortuguese))
                             .font(.system(size: 11, weight: .semibold))
@@ -143,7 +143,7 @@ public struct DiskHealthInspectorModalView: View {
 
                     Text(report.storageTechnology.descriptionText(isPortuguese: isPortuguese))
                         .font(.system(size: 12))
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                         .lineLimit(2)
                 }
 
@@ -156,12 +156,12 @@ public struct DiskHealthInspectorModalView: View {
                         ? "\(ByteCountFormatter.string(fromByteCount: report.freeBytes, countStyle: .file)) livres"
                         : "\(ByteCountFormatter.string(fromByteCount: report.freeBytes, countStyle: .file)) free")
                         .font(.system(size: 12))
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
 
                     if !report.bsdName.isEmpty {
                         Text("/dev/\(report.bsdName)")
                             .font(.system(size: 10, design: .monospaced))
-                            .foregroundColor(.secondary.opacity(0.8))
+                            .foregroundStyle(.secondary.opacity(0.8))
                     }
                 }
             }
@@ -175,16 +175,16 @@ public struct DiskHealthInspectorModalView: View {
 
                 Label(sourceLabel, systemImage: report.smartAttributes.isVerified ? "info.circle" : "checkmark.shield")
                     .font(.system(size: 11))
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
 
                 Spacer()
 
                 Text(report.smartAttributes.timestamp, style: .date)
                     .font(.system(size: 11))
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
                 Text(report.smartAttributes.timestamp, style: .time)
                     .font(.system(size: 11))
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
             }
         }
         .padding(16)
@@ -210,7 +210,7 @@ public struct DiskHealthInspectorModalView: View {
                             ? "Estatísticas em tempo real reportadas pelo driver IOBlockStorageDriver via IOKit."
                             : "Real-time statistics reported by IOBlockStorageDriver via IOKit.")
                             .font(.system(size: 11))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                     }
 
                     Spacer()
@@ -222,7 +222,7 @@ public struct DiskHealthInspectorModalView: View {
                         systemImage: io.isFaultFree ? "checkmark.shield.fill" : "exclamationmark.triangle.fill"
                     )
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(io.isFaultFree ? .green : .orange)
+                    .foregroundStyle(io.isFaultFree ? .green : .orange)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
                     .background((io.isFaultFree ? Color.green : Color.orange).opacity(0.12))
@@ -285,24 +285,24 @@ public struct DiskHealthInspectorModalView: View {
             HStack {
                 Text(title)
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
                     .lineLimit(1)
                 Spacer()
                 Image(systemName: icon)
                     .font(.system(size: 12))
-                    .foregroundColor(color)
+                    .foregroundStyle(color)
             }
             Text(value)
                 .font(.system(size: 17, weight: .bold, design: .rounded))
-                .foregroundColor(.primary)
+                .foregroundStyle(.primary)
             Text(subtitle)
                 .font(.system(size: 10))
-                .foregroundColor(.secondary)
+                .foregroundStyle(.secondary)
                 .lineLimit(1)
         }
         .padding(10)
         .background(Color.primary.opacity(0.04))
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: MonoPodTheme.controlRadius, style: .continuous))
     }
 
     // MARK: - Surface Scan Section
@@ -318,7 +318,7 @@ public struct DiskHealthInspectorModalView: View {
                         ? "Benchmark de leitura não-destrutivo medindo velocidade e integridade de blocos."
                         : "Non-destructive read benchmark measuring speed and block integrity.")
                         .font(.system(size: 11))
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                 }
 
                 Spacer()
@@ -356,11 +356,11 @@ public struct DiskHealthInspectorModalView: View {
                     HStack {
                         Text(appState.surfaceScanStatusText)
                             .font(.system(size: 11))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                         Spacer()
                         Text(appState.surfaceScanProgress, format: .percent.precision(.fractionLength(0)))
                             .font(.system(size: 11, design: .monospaced))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                     }
                 }
                 .padding(.vertical, 4)
@@ -368,7 +368,7 @@ public struct DiskHealthInspectorModalView: View {
                 HStack(spacing: 20) {
                     HStack(spacing: 6) {
                         Image(systemName: scan.passed ? "checkmark.circle.fill" : "xmark.circle.fill")
-                            .foregroundColor(scan.passed ? .green : .red)
+                            .foregroundStyle(scan.passed ? .green : .red)
                         Text(scan.passed
                             ? (isPortuguese ? "100% Blocos Saudáveis (\(scan.totalBlocksTested)/\(scan.totalBlocksTested))" : "100% Blocks Passed (\(scan.totalBlocksTested)/\(scan.totalBlocksTested))")
                             : (isPortuguese ? "\(scan.badBlocksCount) Blocos com Falha" : "\(scan.badBlocksCount) Bad Blocks"))
@@ -378,7 +378,7 @@ public struct DiskHealthInspectorModalView: View {
                     HStack(spacing: 4) {
                         Text(isPortuguese ? "Velocidade Medida:" : "Measured Speed:")
                             .font(.system(size: 11))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                         Text(String(format: "%.1f MB/s", scan.readSpeedMBps))
                             .font(.system(size: 12, weight: .medium, design: .monospaced))
                     }
@@ -386,7 +386,7 @@ public struct DiskHealthInspectorModalView: View {
                     HStack(spacing: 4) {
                         Text(isPortuguese ? "Latência Média:" : "Avg Latency:")
                             .font(.system(size: 11))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                         Text(String(format: "%.1f ms", scan.averageLatencyMs))
                             .font(.system(size: 12, weight: .medium, design: .monospaced))
                     }
@@ -395,7 +395,7 @@ public struct DiskHealthInspectorModalView: View {
                 }
                 .padding(10)
                 .background(Color.primary.opacity(0.04))
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: MonoPodTheme.controlRadius, style: .continuous))
             }
         }
         .padding(16)
@@ -419,7 +419,7 @@ public struct DiskHealthInspectorModalView: View {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: isVerified ? "checkmark.seal.fill" : "info.circle.fill")
                     .font(.system(size: 22))
-                    .foregroundColor(isVerified ? .green : MonoPodTheme.accentColor)
+                    .foregroundStyle(isVerified ? .green : MonoPodTheme.accentColor)
                     .padding(.top, 2)
 
                 VStack(alignment: .leading, spacing: 3) {
@@ -436,7 +436,7 @@ public struct DiskHealthInspectorModalView: View {
                             ? "O macOS não expõe o chip ATA via USB. Consulte os valores no Modo de Diagnóstico do iPod e registre-os aqui para acompanhamento contínuo."
                             : "macOS cannot query the ATA chip directly over USB. Check values on the iPod Diagnostic screen and log them here for tracking."))
                         .font(.system(size: 11))
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
@@ -472,7 +472,7 @@ public struct DiskHealthInspectorModalView: View {
             }
             .padding(12)
             .background(Color.primary.opacity(0.04))
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: MonoPodTheme.groupRadius, style: .continuous))
 
             // S.M.A.R.T. Metrics Grid (Interactive: Tapping any card opens manual entry)
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
@@ -587,30 +587,30 @@ public struct DiskHealthInspectorModalView: View {
                 HStack {
                     Text(title)
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                         .lineLimit(1)
                     Spacer()
                     Image(systemName: icon)
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(color)
+                        .foregroundStyle(color)
                 }
 
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(value)
                         .font(.system(size: isVerified ? 20 : 16, weight: .bold, design: .rounded))
-                        .foregroundColor(isVerified ? .primary : .secondary)
+                        .foregroundStyle(isVerified ? .primary : .secondary)
                         .lineLimit(1)
 
                     if !isVerified {
                         Image(systemName: "pencil")
                             .font(.system(size: 10))
-                            .foregroundColor(MonoPodTheme.accentColor)
+                            .foregroundStyle(MonoPodTheme.accentColor)
                     }
                 }
 
                 Text(subtitle)
                     .font(.system(size: 10))
-                    .foregroundColor(isVerified ? .secondary : MonoPodTheme.accentColor)
+                    .foregroundStyle(isVerified ? .secondary : MonoPodTheme.accentColor)
                     .lineLimit(1)
             }
             .padding(14)
@@ -634,18 +634,18 @@ public struct DiskHealthInspectorModalView: View {
         VStack(alignment: .leading, spacing: 10) {
             Label(isPortuguese ? "Diagnóstico & Recomendações do Especialista" : "Diagnosis & Expert Guidance", systemImage: "sparkles")
                 .font(.system(size: 13, weight: .bold, design: .rounded))
-                .foregroundColor(.primary)
+                .foregroundStyle(.primary)
 
             ForEach(items, id: \.self) { item in
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "arrow.right.circle.fill")
                         .font(.system(size: 11))
-                        .foregroundColor(MonoPodTheme.accentColor)
+                        .foregroundStyle(MonoPodTheme.accentColor)
                         .padding(.top, 2)
 
                     Text(item)
                         .font(.system(size: 12))
-                        .foregroundColor(.primary.opacity(0.85))
+                        .foregroundStyle(.primary.opacity(0.85))
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -697,13 +697,13 @@ public struct DiskHealthInspectorModalView: View {
                 ? "Como verificar os dados diretamente na tela do seu iPod Classic / Video (5G, 6G, 7G):"
                 : "How to check hardware S.M.A.R.T. data directly on your iPod Classic / Video screen:")
                 .font(.system(size: 12))
-                .foregroundColor(.secondary)
+                .foregroundStyle(.secondary)
 
             HStack(spacing: 12) {
                 stepBadge(number: "1", title: isPortuguese ? "Reiniciar" : "Reset", detail: isPortuguese ? "Segure Menu + Centro por ~6s" : "Hold Menu + Center for ~6s")
-                Image(systemName: "chevron.right").font(.system(size: 11)).foregroundColor(.secondary.opacity(0.6))
+                Image(systemName: "chevron.right").font(.system(size: 11)).foregroundStyle(.secondary.opacity(0.6))
                 stepBadge(number: "2", title: isPortuguese ? "Diagnóstico" : "Diagnostic", detail: isPortuguese ? "Ao surgir a Maçã, segure Rewind + Centro" : "At Apple logo, hold Rewind + Center")
-                Image(systemName: "chevron.right").font(.system(size: 11)).foregroundColor(.secondary.opacity(0.6))
+                Image(systemName: "chevron.right").font(.system(size: 11)).foregroundStyle(.secondary.opacity(0.6))
                 stepBadge(number: "3", title: "HDSMARTData", detail: "Manual Test ▸ IO ▸ HardDrive ▸ HDSMARTData")
             }
             .padding(.vertical, 4)
@@ -723,7 +723,7 @@ public struct DiskHealthInspectorModalView: View {
             HStack(spacing: 6) {
                 Text(number)
                     .font(.system(size: 10, weight: .bold))
-                    .foregroundColor(.white)
+                    .foregroundStyle(.white)
                     .frame(width: 16, height: 16)
                     .background(Circle().fill(MonoPodTheme.accentColor))
                 Text(title)
@@ -731,7 +731,7 @@ public struct DiskHealthInspectorModalView: View {
             }
             Text(detail)
                 .font(.system(size: 10))
-                .foregroundColor(.secondary)
+                .foregroundStyle(.secondary)
                 .lineLimit(2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

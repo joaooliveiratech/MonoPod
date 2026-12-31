@@ -31,23 +31,6 @@ public final class PodcastDownloadService: Sendable {
 
     public init() {}
 
-    /// Checks if a podcast episode is already present in the iPod's library
-    public func isEpisodeDownloaded(episode: PodcastEpisode, in device: iPodDevice) -> Bool {
-        guard let tracks = device.library?.tracks else { return false }
-        let encStr = episode.enclosureURL.absoluteString.lowercased()
-        let epTitle = episode.title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-
-        for track in tracks where track.isPodcast {
-            if !track.podcastEnclosureURL.isEmpty && track.podcastEnclosureURL.lowercased() == encStr {
-                return true
-            }
-            if !epTitle.isEmpty && track.title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == epTitle {
-                return true
-            }
-        }
-        return false
-    }
-
     /// Downloads a podcast episode directly to the iPod device
     public func downloadAndImportEpisode(
         episode: PodcastEpisode,

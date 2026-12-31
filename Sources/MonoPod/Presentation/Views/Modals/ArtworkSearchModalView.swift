@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 
 public struct ArtworkSearchModalView: View {
-    @ObservedObject var appState: AppState
+    @Bindable var appState: AppState
 
     public init(appState: AppState) {
         self.appState = appState
@@ -58,25 +58,15 @@ public struct ArtworkSearchModalView: View {
     private var providerDescription: String {
         switch appState.artworkSearchCategory {
         case .music:
-            return appState.loc.language == .portuguese
-                ? "Fontes: Apple Music, Deezer & MusicBrainz • Até 1400×1400 HD"
-                : "Sources: Apple Music, Deezer & MusicBrainz • Up to 1400×1400 HD"
+            return appState.loc.english("Sources: Apple Music, Deezer & MusicBrainz • Up to 1400×1400 HD", portuguese: "Fontes: Apple Music, Deezer & MusicBrainz • Até 1400×1400 HD")
         case .audiobooks:
-            return appState.loc.language == .portuguese
-                ? "Fonte: Catálogo de Audiolivros da Apple • Até 1400×1400 HD"
-                : "Source: Apple Books Catalog • Up to 1400×1400 HD"
+            return appState.loc.english("Source: Apple Books Catalog • Up to 1400×1400 HD", portuguese: "Fonte: Catálogo de Audiolivros da Apple • Até 1400×1400 HD")
         case .podcasts:
-            return appState.loc.language == .portuguese
-                ? "Fonte: Apple Podcasts Directory • Até 1400×1400 HD"
-                : "Source: Apple Podcasts Directory • Up to 1400×1400 HD"
+            return appState.loc.english("Source: Apple Podcasts Directory • Up to 1400×1400 HD", portuguese: "Fonte: Apple Podcasts Directory • Até 1400×1400 HD")
         case .videos:
-            return appState.loc.language == .portuguese
-                ? "Fonte: Apple TV / iTunes Store • Resolução 1080p"
-                : "Source: Apple TV / iTunes Store • 1080p Resolution"
+            return appState.loc.english("Source: Apple TV / iTunes Store • 1080p Resolution", portuguese: "Fonte: Apple TV / iTunes Store • Resolução 1080p")
         case .all:
-            return appState.loc.language == .portuguese
-                ? "Fontes: Apple Media Services & MusicBrainz"
-                : "Sources: Apple Media Services & MusicBrainz"
+            return appState.loc.english("Sources: Apple Media Services & MusicBrainz", portuguese: "Fontes: Apple Media Services & MusicBrainz")
         }
     }
 
@@ -90,7 +80,7 @@ public struct ArtworkSearchModalView: View {
             if !appState.isSearchingArtwork && !isDone {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(spacing: 12) {
-                        Text(appState.loc.language == .portuguese ? "Mídia:" : "Media:")
+                        Text(appState.loc.english("Media:", portuguese: "Mídia:"))
                             .font(.system(size: 13, weight: .medium))
                             .foregroundStyle(.secondary)
                             .frame(width: 60, alignment: .trailing)
@@ -108,7 +98,7 @@ public struct ArtworkSearchModalView: View {
                     }
 
                     HStack(alignment: .top, spacing: 12) {
-                        Text(appState.loc.language == .portuguese ? "Escopo:" : "Scope:")
+                        Text(appState.loc.english("Scope:", portuguese: "Escopo:"))
                             .font(.system(size: 13, weight: .medium))
                             .foregroundStyle(.secondary)
                             .frame(width: 60, alignment: .trailing)
@@ -120,9 +110,7 @@ public struct ArtworkSearchModalView: View {
                                 title: appState.loc.language == .portuguese
                                     ? "Apenas itens sem capa (\(missingCount))"
                                     : "Missing artwork only (\(missingCount))",
-                                subtitle: appState.loc.language == .portuguese
-                                    ? "Busca apenas para faixas sem imagem no iPod"
-                                    : "Only scans tracks lacking artwork on the device"
+                                subtitle: appState.loc.english("Only scans tracks lacking artwork on the device", portuguese: "Busca apenas para faixas sem imagem no iPod")
                             )
 
                             let selCount = appState.selectedTrackIDs.count
@@ -130,10 +118,8 @@ public struct ArtworkSearchModalView: View {
                                 scope: .selectedOnly,
                                 title: selCount > 0
                                     ? (appState.loc.language == .portuguese ? "Itens selecionados (\(selCount))" : "Selected tracks (\(selCount))")
-                                    : (appState.loc.language == .portuguese ? "Itens selecionados (nenhum)" : "Selected tracks (none)"),
-                                subtitle: appState.loc.language == .portuguese
-                                    ? "Atualiza somente as faixas selecionadas na lista"
-                                    : "Updates only currently highlighted items",
+                                    : (appState.loc.english("Selected tracks (none)", portuguese: "Itens selecionados (nenhum)")),
+                                subtitle: appState.loc.english("Updates only currently highlighted items", portuguese: "Atualiza somente as faixas selecionadas na lista"),
                                 isDisabled: selCount == 0
                             )
 
@@ -142,9 +128,7 @@ public struct ArtworkSearchModalView: View {
                                 title: appState.loc.language == .portuguese
                                     ? "Toda a biblioteca nesta categoria (\(totalDomainCount))"
                                     : "Entire library in this category (\(totalDomainCount))",
-                                subtitle: appState.loc.language == .portuguese
-                                    ? "Verifica e substitui capas de todos os itens"
-                                    : "Re-checks and updates artwork for all items"
+                                subtitle: appState.loc.english("Re-checks and updates artwork for all items", portuguese: "Verifica e substitui capas de todos os itens")
                             )
                         }
                     }
@@ -160,9 +144,7 @@ public struct ArtworkSearchModalView: View {
                                 ? (appState.loc.language == .portuguese
                                     ? "\(count) \(count == 1 ? "item pronto" : "itens prontos") para sincronização."
                                     : "\(count) \(count == 1 ? "item" : "items") ready to sync.")
-                                : (appState.loc.language == .portuguese
-                                    ? "Nenhum item pendente para este escopo."
-                                    : "No items pending for this scope."))
+                                : (appState.loc.english("No items pending for this scope.", portuguese: "Nenhum item pendente para este escopo.")))
                                 .font(.system(size: 12, weight: .medium))
                                 .foregroundStyle(count > 0 ? Color.primary : Color.secondary)
                         }
@@ -237,7 +219,7 @@ public struct ArtworkSearchModalView: View {
                 Button {
                     appState.closeArtworkSearchModal()
                 } label: {
-                    Text(appState.loc.language == .portuguese ? "Segundo Plano" : "Run in Background")
+                    Text(appState.loc.english("Run in Background", portuguese: "Segundo Plano"))
                 }
                 .buttonStyle(LiquidGlassButton(isProminent: true))
                 .keyboardShortcut(.defaultAction)
@@ -291,7 +273,7 @@ public struct ArtworkSearchModalView: View {
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title)
-                        .font(.system(size: 12.5, weight: isSelected ? .medium : .regular))
+                        .font(.system(size: 12, weight: isSelected ? .medium : .regular))
                         .foregroundStyle(isDisabled ? Color.secondary.opacity(0.5) : Color.primary)
 
                     Text(subtitle)

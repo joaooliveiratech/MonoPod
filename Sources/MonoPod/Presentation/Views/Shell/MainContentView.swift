@@ -67,7 +67,7 @@ enum ActiveModal: Identifiable, Equatable {
 }
 
 public struct MainContentView: View {
-    @ObservedObject var appState: AppState
+    @Bindable var appState: AppState
     @State private var isSidebarVisible: Bool = true
 
     public init(appState: AppState = .shared) {
@@ -310,7 +310,7 @@ public struct MainContentView: View {
             ConfirmationModal(
                 title: appState.loc.tr(.confirmDeleteDuplicatesTitle),
                 message: appState.loc.tr(.confirmDeleteDuplicatesMessage(count, space)),
-                confirmTitle: appState.loc.language == .portuguese ? "Remover e Liberar Espaço" : "Remove & Free Space",
+                confirmTitle: appState.loc.english("Remove & Free Space", portuguese: "Remover e Liberar Espaço"),
                 cancelTitle: appState.loc.tr(.cancel),
                 isDestructive: true,
                 onConfirm: { appState.executeDuplicateRemoval() },
@@ -343,7 +343,7 @@ public struct MainContentView: View {
 }
 
 private struct ConfirmImportView: View {
-    @ObservedObject var appState: AppState
+    @Bindable var appState: AppState
 
     private static let previewLimit = 5
 
@@ -380,7 +380,7 @@ private struct ConfirmImportView: View {
 }
 
 private struct BackgroundSyncModalView: View {
-    @ObservedObject var appState: AppState
+    @Bindable var appState: AppState
 
     private var isPortuguese: Bool { appState.loc.language == .portuguese }
 

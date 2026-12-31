@@ -79,11 +79,11 @@ public enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
     public func title(loc: LocalizationManager) -> String {
         switch self {
         case .general:
-            return loc.language == .portuguese ? "Geral" : "General"
+            return loc.english("General", portuguese: "Geral")
         case .hardware:
-            return loc.language == .portuguese ? "Hardware & Specs" : "Hardware & Specs"
+            return loc.english("Hardware & Specs", portuguese: "Hardware & Specs")
         case .maintenance:
-            return loc.language == .portuguese ? "Manutenção" : "Maintenance"
+            return loc.english("Maintenance", portuguese: "Manutenção")
         }
     }
 

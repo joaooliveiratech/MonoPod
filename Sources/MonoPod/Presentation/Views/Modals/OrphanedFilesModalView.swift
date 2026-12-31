@@ -1,7 +1,7 @@
 import SwiftUI
 
 public struct OrphanedFilesModalView: View {
-    @ObservedObject var appState: AppState
+    @Bindable var appState: AppState
 
     public init(appState: AppState = .shared) {
         self.appState = appState

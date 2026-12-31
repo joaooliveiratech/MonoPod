@@ -38,29 +38,8 @@ public struct MonoPodArtworkThumbnail: View {
     }
 
     public var body: some View {
-        ZStack {
-            if let image {
-                Image(nsImage: image)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
-                    .transition(.opacity)
-            } else {
-                Rectangle()
-                    .fill(.quaternary)
-                    .overlay(
-                        Image(systemName: fallbackSymbol)
-                            .font(.system(size: min(size.width, size.height) * 0.38, weight: .medium))
-                            .foregroundStyle(tint.opacity(0.65))
-                    )
-            }
-        }
-        .frame(width: size.width, height: size.height)
-        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .strokeBorder(MonoPodTheme.subtleBorder, lineWidth: 0.5)
-        )
-        .animation(MonoPodTheme.Motion.quick, value: image != nil)
+        LibraryArtwork(image: image, symbol: fallbackSymbol, cornerRadius: cornerRadius)
+            .frame(width: size.width, height: size.height)
     }
 }
 
@@ -80,11 +59,13 @@ public struct MonoPodBadge: View {
         HStack(spacing: 3) {
             if let systemImage {
                 Image(systemName: systemImage)
-                    .font(.system(size: 8.5, weight: .semibold))
+                    .font(.system(size: 9, weight: .semibold))
             }
             Text(text)
-                .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                .font(.system(size: 10, weight: .semibold, design: .rounded))
         }
+        .lineLimit(1)
+        .fixedSize()
         .foregroundStyle(tint)
         .padding(.horizontal, 6)
         .padding(.vertical, 2)
@@ -95,7 +76,7 @@ public struct MonoPodBadge: View {
     }
 }
 
-/// Unified sortable column header shared across SongListView and AlbumsView.
+/// Unified sortable column header shared across the track tables.
 public struct MonoPodSortableColumnHeader: View {
     let title: String
     let isActive: Bool
@@ -126,7 +107,7 @@ public struct MonoPodSortableColumnHeader: View {
                     .foregroundStyle(isActive ? Color.primary : Color.secondary)
                 if isActive {
                     Image(systemName: isAscending ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 8.5, weight: .bold))
+                        .font(.system(size: 9, weight: .bold))
                         .foregroundStyle(MonoPodTheme.accentColor)
                 }
                 if alignment == .leading { Spacer(minLength: 0) }
@@ -136,24 +117,5 @@ public struct MonoPodSortableColumnHeader: View {
         .buttonStyle(.plain)
         .animation(MonoPodTheme.Motion.quick, value: isActive)
         .animation(MonoPodTheme.Motion.quick, value: isAscending)
-    }
-}
-
-/// Groups sibling Liquid Glass toolbar controls in a native macOS 27 GlassEffectContainer.
-public struct MonoPodGlassToolbarGroup<Content: View>: View {
-    let spacing: CGFloat
-    let content: Content
-
-    public init(spacing: CGFloat = 6, @ViewBuilder content: () -> Content) {
-        self.spacing = spacing
-        self.content = content()
-    }
-
-    public var body: some View {
-        GlassEffectContainer(spacing: spacing) {
-            HStack(spacing: spacing) {
-                content
-            }
-        }
     }
 }

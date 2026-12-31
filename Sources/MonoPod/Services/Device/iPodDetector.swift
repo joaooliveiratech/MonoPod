@@ -2,35 +2,45 @@ import AppKit
 import Foundation
 import Combine
 import IOKit
+import Observation
 
 @MainActor
-public final class iPodDetector: ObservableObject {
-    @Published public private(set) var connectedDevices: [iPodDevice] = []
-    @Published public var selectedDevice: iPodDevice? {
+@Observable
+public final class iPodDetector {
+    public private(set) var connectedDevices: [iPodDevice] = []
+    public var selectedDevice: iPodDevice? {
         didSet {
-            guard let selected = selectedDevice else { return }
-            if let index = connectedDevices.firstIndex(where: { Self.isSameMount($0.mountPath, selected.mountPath) }),
-               connectedDevices[index] != selected {
+            if let selected = selectedDevice,
+               let index = connectedDevices.firstIndex(where: { Self.isSameMount($0.mountPath, selected.mountPath) }) {
                 connectedDevices[index] = selected
             }
+            onSelectedDeviceChange?(oldValue, selectedDevice)
         }
     }
-    @Published public private(set) var isLoadingLibrary: Bool = false
-    @Published public var lastError: String?
+    public private(set) var isLoadingLibrary: Bool = false {
+        didSet {
+            if !isLoadingLibrary { onLibraryLoaded?() }
+        }
+    }
+    public var lastError: String?
+
+    @ObservationIgnored var onSelectedDeviceChange: ((_ previous: iPodDevice?, _ current: iPodDevice?) -> Void)?
+    @ObservationIgnored var onLibraryLoaded: (() -> Void)?
 
     private nonisolated static let appleUSBVendorID = 1452
     private nonisolated static let diskutilURL = URL(fileURLWithPath: "/usr/sbin/diskutil")
     private nonisolated static let volumesURL = URL(fileURLWithPath: "/Volumes", isDirectory: true)
 
-    private var cancellables = Set<AnyCancellable>()
+    @ObservationIgnored private var cancellables = Set<AnyCancellable>()
     private let parser = iTunesDBParser()
-    private var scanTask: Task<Void, Never>?
-    private var mountRetryTask: Task<Void, Never>?
-    private var libraryLoadTask: Task<Void, Never>?
-    private var volumesDescriptor: Int32 = -1
-    private var volumesWatchSource: DispatchSourceFileSystemObject?
+    @ObservationIgnored private var scanTask: Task<Void, Never>?
+    @ObservationIgnored private var mountRetryTask: Task<Void, Never>?
+    @ObservationIgnored private var libraryLoadTask: Task<Void, Never>?
+    @ObservationIgnored private var volumesDescriptor: Int32 = -1
+    @ObservationIgnored private var volumesWatchSource: DispatchSourceFileSystemObject?
 
-    public init() {
+    public init(monitorsVolumes: Bool = true) {
+        guard monitorsVolumes else { return }
         startMonitoring()
         scanVolumes()
     }
@@ -125,34 +135,6 @@ public final class iPodDetector: ObservableObject {
         }
     }
 
-    /// Refreshes disk capacity metrics (`totalSpaceBytes` and `freeSpaceBytes`) for the currently selected iPod off the main thread.
-    public func refreshSelectedDeviceStorage() {
-        guard let current = selectedDevice else { return }
-        let mountPath = current.mountPath
-        Task { [weak self] in
-            let metrics: (total: Int64?, free: Int64?) = await Task.detached(priority: .utility) {
-                guard let attrs = try? FileManager.default.attributesOfFileSystem(forPath: mountPath.path) else {
-                    return (nil, nil)
-                }
-                let total = (attrs[.systemSize] as? NSNumber)?.int64Value
-                let free = (attrs[.systemFreeSize] as? NSNumber)?.int64Value
-                return (total, free)
-            }.value
-            guard let self, var selected = self.selectedDevice, Self.isSameMount(selected.mountPath, mountPath) else {
-                return
-            }
-            if let total = metrics.total, total > 0 {
-                selected.totalSpaceBytes = total
-            }
-            if let free = metrics.free {
-                selected.freeSpaceBytes = free
-            }
-            if selected != self.selectedDevice {
-                self.selectedDevice = selected
-            }
-        }
-    }
-
     private func applyScanResult(_ probed: [iPodDevice]) {
         var foundDevices = probed.map(adoptingExistingState)
 
@@ -193,8 +175,8 @@ public final class iPodDetector: ObservableObject {
     }
 
     private func adoptingExistingState(_ probed: iPodDevice) -> iPodDevice {
-        let existing = connectedDevices.first { Self.isSameMount($0.mountPath, probed.mountPath) }
-            ?? selectedDevice.flatMap { Self.isSameMount($0.mountPath, probed.mountPath) ? $0 : nil }
+        let existing = ([selectedDevice].compactMap { $0 } + connectedDevices)
+            .first { Self.isSameMount($0.mountPath, probed.mountPath) }
         guard let existing else { return probed }
         return iPodDevice(
             id: existing.id,
@@ -565,9 +547,5 @@ public final class iPodDetector: ObservableObject {
         }
 
         return AppleIPodUSBInfo(serialNumber: fallbackSerial, productID: nil)
-    }
-
-    public nonisolated static func findAppleUSBSerialNumber() -> String? {
-        findConnectedAppleIPodUSBInfo().serialNumber
     }
 }

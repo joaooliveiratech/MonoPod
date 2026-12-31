@@ -8,7 +8,7 @@ MonoPod includes a complete, standalone Podcasts manager designed specifically f
 
 MonoPod organizes podcasts into a clean two-level hierarchy matching the native iPod menu structure:
 
-![MonoPod Podcasts Show & Episode Management](../img/demo5.png)
+![MonoPod Podcasts Show & Episode Management](../img/podcasts.png)
 
 ### Key Interface Features
 

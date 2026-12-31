@@ -1,36 +1,37 @@
 import Foundation
-import Combine
+import Observation
 import SwiftUI
 import AVFoundation
 
 @MainActor
-public final class AppState: ObservableObject {
-    public let detector = iPodDetector()
+@Observable
+public final class AppState {
+    public let detector: iPodDetector
     public static let shared = AppState()
 
     public let artworkCache = ArtworkCache()
     public let loc = LocalizationManager.shared
     public let player = AudioPlayerService.shared
-    @Published public var videoPlayer = AVPlayer()
+    public var videoPlayer = AVPlayer()
 
-    @Published public var selectedVideoFilter: VideoFilter = .all
-    @Published public var isAddVideoModalPresented: Bool = false
-    @Published public var isEditVideoModalPresented: Bool = false
-    @Published public var videoTrackToEdit: iPodTrack? = nil
-    @Published public var previewVideoTrack: iPodTrack? = nil
-    @Published public var isAddPodcastModalPresented: Bool = false
-    @Published public var pendingPodcastFeedURL: String? = nil
-    @Published public var podcastSubscriptions: [PodcastSubscription] = []
-    @Published public var selectedPodcastShow: String? = nil
+    public var selectedVideoFilter: VideoFilter = .all
+    public var isAddVideoModalPresented: Bool = false
+    public var isEditVideoModalPresented: Bool = false
+    public var videoTrackToEdit: iPodTrack? = nil
+    public var previewVideoTrack: iPodTrack? = nil
+    public var isAddPodcastModalPresented: Bool = false
+    public var pendingPodcastFeedURL: String? = nil
+    public var podcastSubscriptions: [PodcastSubscription] = []
+    public var selectedPodcastShow: String? = nil
 
-    @Published public var autoFetchArtworkOnImport: Bool = {
+    public var autoFetchArtworkOnImport: Bool = {
         if UserDefaults.standard.object(forKey: "autoFetchArtworkOnImport") == nil { return true }
         return UserDefaults.standard.bool(forKey: "autoFetchArtworkOnImport")
     }() {
         didSet { UserDefaults.standard.set(autoFetchArtworkOnImport, forKey: "autoFetchArtworkOnImport") }
     }
 
-    @Published public var showMenuBarIcon: Bool = {
+    public var showMenuBarIcon: Bool = {
         if UserDefaults.standard.object(forKey: "showMenuBarIcon") == nil { return true }
         return UserDefaults.standard.bool(forKey: "showMenuBarIcon")
     }() {
@@ -40,119 +41,121 @@ public final class AppState: ObservableObject {
         }
     }
 
-    @Published public var selectedTab: LibraryTab = .allSongs
-    @Published public var displayMode: DisplayMode = .table
-    @Published public var sortField: TrackSortField = .title {
-        didSet { cachedDisplayedTracks = nil }
+    public var selectedTab: LibraryTab = .allSongs
+    public var displayMode: DisplayMode = .table
+    public var sortField: TrackSortField = .title
+    public var sortAscending: Bool = true
+    public var searchQuery: String = ""
+    public private(set) var searchFocusRequest: Int = 0
+
+    public var selectedArtist: String?
+    public var selectedAlbum: String? {
+        didSet { selectedAlbumArtist = nil }
     }
-    @Published public var sortAscending: Bool = true {
-        didSet { cachedDisplayedTracks = nil }
-    }
-    @Published public var searchQuery: String = "" {
-        didSet { invalidateTrackCache() }
+    public private(set) var selectedAlbumArtist: String?
+    public var selectedPlaylist: iPodPlaylist?
+    public var selectedPlaylistTypeFilter: PlaylistTypeFilter = .music
+    public var newPlaylistDefaultIsVideo: Bool = false
+    public var selectedTrackID: UInt32? = nil
+    public var selectedTrackIDs: Set<UInt32> = []
+
+    public private(set) var libraryVersion: Int = 0
+
+    private struct LibraryKey: Equatable {
+        let version: Int
+        let query: String
+        let language: AppLanguage
     }
 
-    @Published public var selectedArtist: String? {
-        didSet { cachedDisplayedTracks = nil }
-    }
-    @Published public var selectedAlbum: String? {
-        didSet { cachedDisplayedTracks = nil }
-    }
-    @Published public var selectedPlaylist: iPodPlaylist? {
-        didSet { cachedDisplayedTracks = nil }
-    }
-    @Published public var selectedPlaylistTypeFilter: PlaylistTypeFilter = .music
-    @Published public var newPlaylistDefaultIsVideo: Bool = false
-    @Published public var selectedTrackID: UInt32? = nil
-    @Published public var selectedTrackIDs: Set<UInt32> = []
-
-    public private(set) var libraryVersion: Int = 0 {
-        didSet { invalidateTrackCache() }
+    private struct DisplayKey: Equatable {
+        let library: LibraryKey
+        let playlistID: UInt32?
+        let playlistTrackIDs: [UInt32]
+        let artist: String?
+        let album: String?
+        let albumArtist: String?
+        let sortField: TrackSortField
+        let sortAscending: Bool
     }
 
-    public func invalidateTrackCache() {
-        cachedActiveTracks = nil
-        cachedDisplayedTracks = nil
-        cachedAlbumsList = nil
-        cachedArtistsList = nil
-        cachedPodcastShows = nil
+    private struct VideoKey: Equatable {
+        let library: LibraryKey
+        let filter: VideoFilter
     }
 
-    private var cachedActiveTracks: (version: Int, query: String, tracks: [iPodTrack])?
-    private var cachedDisplayedTracks: (
-        version: Int,
-        query: String,
-        playlistID: UInt32?,
-        artist: String?,
-        album: String?,
-        sortField: TrackSortField,
-        sortAscending: Bool,
-        tracks: [iPodTrack]
-    )?
-    private var cachedAlbumsList: (version: Int, query: String, albums: [AlbumInfo])?
-    private var cachedArtistsList: (version: Int, query: String, artists: [ArtistInfo])?
-    private var cachedPodcastShows: (version: Int, query: String, shows: [PodcastShowInfo])?
+    private var libraryKey: LibraryKey {
+        LibraryKey(version: libraryVersion, query: normalizedSearchQuery, language: loc.language)
+    }
 
-    @Published public var isTargetedForDrop: Bool = false
-    @Published public var selectedFilesToImport: [URL] = []
-    @Published public var selectedSettingsTab: SettingsTab = .general
-    @Published public var isArtworkCacheClearedNotice: Bool = false
+    @ObservationIgnored private let activeTracksMemo = Memo<LibraryKey, [iPodTrack]>()
+    @ObservationIgnored private let displayedTracksMemo = Memo<DisplayKey, [iPodTrack]>()
+    @ObservationIgnored private let albumsMemo = Memo<LibraryKey, [AlbumInfo]>()
+    @ObservationIgnored private let artistsMemo = Memo<LibraryKey, [ArtistInfo]>()
+    @ObservationIgnored private let podcastShowsMemo = Memo<LibraryKey, [PodcastShowInfo]>()
+    @ObservationIgnored private let videosMemo = Memo<VideoKey, [iPodTrack]>()
+    @ObservationIgnored private let audiobooksMemo = Memo<LibraryKey, [iPodTrack]>()
+    @ObservationIgnored private let domainStatsMemo = Memo<Int, LibraryDomainStats>()
 
-    @Published public var isImportSheetPresented: Bool = false
-    @Published public var isConfirmImportPresented: Bool = false
-    @Published public var isConfirmRestorePresented: Bool = false
-    @Published public var pendingImportURLs: [URL] = []
-    @Published public var duplicateCountInPending: Int = 0
-    @Published public var isImporting: Bool = false
-    @Published public var importProgress: Double = 0.0
-    @Published public var importStatusText: String = ""
-    @Published public var isSyncing: Bool = false
+    public var isTargetedForDrop: Bool = false
+    public var selectedFilesToImport: [URL] = []
+    public var selectedSettingsTab: SettingsTab = .general
+    public var isArtworkCacheClearedNotice: Bool = false
 
-    @Published public var isReverseSyncModalPresented: Bool = false
-    @Published public var reverseSyncScope: ReverseSyncScope? = nil
-    @Published public var isReverseSyncing: Bool = false
-    @Published public var reverseSyncProgress: Double = 0.0
-    @Published public var reverseSyncStatusText: String = ""
-    @Published public var reverseSyncResult: ReverseSyncResult? = nil
-    @Published public var reverseSyncError: String? = nil
-    private var reverseSyncTask: Task<Void, Never>?
+    public var isImportSheetPresented: Bool = false
+    public var isConfirmImportPresented: Bool = false
+    public var isConfirmRestorePresented: Bool = false
+    public var pendingImportURLs: [URL] = []
+    public var duplicateCountInPending: Int = 0
+    public var isImporting: Bool = false
+    public var importProgress: Double = 0.0
+    public var importStatusText: String = ""
+    public var isSyncing: Bool = false
+
+    public var isReverseSyncModalPresented: Bool = false
+    public var reverseSyncScope: ReverseSyncScope? = nil
+    public var isReverseSyncing: Bool = false
+    public var reverseSyncProgress: Double = 0.0
+    public var reverseSyncStatusText: String = ""
+    public var reverseSyncResult: ReverseSyncResult? = nil
+    public var reverseSyncError: String? = nil
+    @ObservationIgnored private var reverseSyncTask: Task<Void, Never>?
 
     // Duplicate Cleaner
-    @Published public var isDuplicateCleanerModalPresented: Bool = false
-    @Published public var isScanningDuplicates: Bool = false
-    @Published public var duplicateScanProgress: Double = 0.0
-    @Published public var duplicateScanStatusText: String = ""
-    @Published public var duplicateGroups: [DuplicateGroup] = []
-    @Published public var isConfirmDeleteDuplicatesPresented: Bool = false
-    @Published public var isRemovingDuplicates: Bool = false
-    @Published public var duplicateRemovalProgress: Double = 0.0
-    @Published public var duplicateRemovalStatusText: String = ""
-    @Published public var duplicateRemovalResult: DuplicateRemovalResult? = nil
-    private var duplicateScanTask: Task<Void, Never>?
+    public var isDuplicateCleanerModalPresented: Bool = false
+    public var isScanningDuplicates: Bool = false
+    public var duplicateScanProgress: Double = 0.0
+    public var duplicateScanStatusText: String = ""
+    public var duplicateGroups: [DuplicateGroup] = []
+    public var isConfirmDeleteDuplicatesPresented: Bool = false
+    public var isRemovingDuplicates: Bool = false
+    public var duplicateRemovalProgress: Double = 0.0
+    public var duplicateRemovalStatusText: String = ""
+    public var duplicateRemovalResult: DuplicateRemovalResult? = nil
+    @ObservationIgnored private var duplicateScanTask: Task<Void, Never>?
 
     // S.M.A.R.T. HDD / Flash Inspector
-    @Published public var isDiskHealthModalPresented: Bool = false
-    @Published public var diskDiagnosticReport: DiskDiagnosticReport? = nil
-    @Published public var isAnalyzingDiskHealth: Bool = false
-    @Published public var isSurfaceScanning: Bool = false
-    @Published public var surfaceScanProgress: Double = 0.0
-    @Published public var surfaceScanStatusText: String = ""
-    private var surfaceScanTask: Task<Void, Never>?
+    public var isDiskHealthModalPresented: Bool = false
+    public var diskDiagnosticReport: DiskDiagnosticReport? = nil
+    public var isAnalyzingDiskHealth: Bool = false
+    public var isSurfaceScanning: Bool = false
+    public var surfaceScanProgress: Double = 0.0
+    public var surfaceScanStatusText: String = ""
+    @ObservationIgnored private var surfaceScanTask: Task<Void, Never>?
 
     // Orphaned Files Scanner & Recovery
-    @Published public var isOrphanedFilesModalPresented: Bool = false
-    @Published public var isScanningOrphanedFiles: Bool = false
-    @Published public var isProcessingOrphanedFiles: Bool = false
-    @Published public var orphanedFilesProgress: Double = 0.0
-    @Published public var orphanedFilesStatusText: String = ""
-    @Published public var orphanedFiles: [OrphanedFileItem] = []
-    @Published public var isConfirmDeleteOrphanedFilesPresented: Bool = false
-    private var orphanedFilesTask: Task<Void, Never>?
+    public var isOrphanedFilesModalPresented: Bool = false
+    public var isScanningOrphanedFiles: Bool = false
+    public var isProcessingOrphanedFiles: Bool = false
+    public var orphanedFilesProgress: Double = 0.0
+    public var orphanedFilesStatusText: String = ""
+    public var orphanedFiles: [OrphanedFileItem] = []
+    public var isConfirmDeleteOrphanedFilesPresented: Bool = false
+    @ObservationIgnored private var orphanedFilesTask: Task<Void, Never>?
 
-    @Published public var activeBackgroundTask: BackgroundSyncTask?
-    @Published public var isBackgroundSyncModalPresented: Bool = false
-    private var importTask: Task<Void, Never>?
-    private var importPreparationTask: Task<Void, Never>?
+    public var activeBackgroundTask: BackgroundSyncTask?
+    public var isBackgroundSyncModalPresented: Bool = false
+    @ObservationIgnored private var importTask: Task<Void, Never>?
+    @ObservationIgnored private var importPreparationTask: Task<Void, Never>?
 
     private enum BackgroundActivityKind: String {
         case deviceSync = "MonoPod iPod Sync"
@@ -164,7 +167,7 @@ public final class AppState: ObservableObject {
         case diskScan = "MonoPod Disk Surface Scan"
     }
 
-    private var backgroundActivities: [BackgroundActivityKind: NSObjectProtocol] = [:]
+    @ObservationIgnored private var backgroundActivities: [BackgroundActivityKind: NSObjectProtocol] = [:]
 
     private func beginBackgroundActivity(_ kind: BackgroundActivityKind) {
         endBackgroundActivity(kind)
@@ -225,23 +228,23 @@ public final class AppState: ObservableObject {
         endBackgroundActivity(.audioConversion)
     }
 
-    @Published public var isConvertModalPresented: Bool = false
-    @Published public var isConvertingAudio: Bool = false
-    @Published public var convertAudioProgress: Double = 0.0
-    @Published public var convertAudioStatusText: String = ""
-    private var conversionTask: Task<Void, Never>?
+    public var isConvertModalPresented: Bool = false
+    public var isConvertingAudio: Bool = false
+    public var convertAudioProgress: Double = 0.0
+    public var convertAudioStatusText: String = ""
+    @ObservationIgnored private var conversionTask: Task<Void, Never>?
 
-    @Published public var isArtworkSearchModalPresented: Bool = false
-    @Published public var artworkSearchScope: ArtworkSearchScope = .missingOnly
-    @Published public var artworkSearchCategory: ArtworkSearchMediaCategory = .music
-    @Published public var isSearchingArtwork: Bool = false
-    @Published public var artworkSearchProgress: Double = 0.0
-    @Published public var artworkSearchStatusText: String = ""
-    @Published public var artworkSearchStats: (found: Int, total: Int) = (0, 0)
-    @Published public var artworkSearchResultsPreview: [ArtworkSearchResult] = []
-    @Published public private(set) var artworkDBImageIDs: Set<UInt32> = []
-    private var artworkSearchTask: Task<Void, Never>?
-    private var artworkDBLoadTask: Task<Void, Never>?
+    public var isArtworkSearchModalPresented: Bool = false
+    public var artworkSearchScope: ArtworkSearchScope = .missingOnly
+    public var artworkSearchCategory: ArtworkSearchMediaCategory = .music
+    public var isSearchingArtwork: Bool = false
+    public var artworkSearchProgress: Double = 0.0
+    public var artworkSearchStatusText: String = ""
+    public var artworkSearchStats: (found: Int, total: Int) = (0, 0)
+    public var artworkSearchResultsPreview: [ArtworkSearchResult] = []
+    public private(set) var artworkDBImageIDs: Set<UInt32> = []
+    @ObservationIgnored private var artworkSearchTask: Task<Void, Never>?
+    @ObservationIgnored private var artworkDBLoadTask: Task<Void, Never>?
 
     private var isDeviceBusy: Bool {
         isImporting || isSyncing || isSearchingArtwork || isReverseSyncing ||
@@ -273,8 +276,8 @@ public final class AppState: ObservableObject {
         }
     }
 
-    private var dismissAlertTask: Task<Void, Never>?
-    @Published public var alertMessage: String? {
+    @ObservationIgnored private var dismissAlertTask: Task<Void, Never>?
+    public var alertMessage: String? {
         didSet {
             dismissAlertTask?.cancel()
             guard alertMessage != nil else {
@@ -291,94 +294,59 @@ public final class AppState: ObservableObject {
         }
     }
 
-    @Published public var trackToEdit: iPodTrack? = nil
-    @Published public var isEditTrackModalPresented: Bool = false
-    @Published public var tracksToBatchEdit: [iPodTrack] = []
-    @Published public var isBatchEditModalPresented: Bool = false
-    @Published public var trackToDelete: iPodTrack? = nil
-    @Published public var isConfirmDeleteTrackPresented: Bool = false
-    @Published public var tracksToDelete: [iPodTrack] = []
-    @Published public var isConfirmDeleteTracksPresented: Bool = false
-    @Published public var isFolderSyncModalPresented: Bool = false
-    @Published public var isLibraryStatsModalPresented: Bool = false
+    public var trackToEdit: iPodTrack? = nil
+    public var isEditTrackModalPresented: Bool = false
+    public var tracksToBatchEdit: [iPodTrack] = []
+    public var isBatchEditModalPresented: Bool = false
+    public var trackToDelete: iPodTrack? = nil
+    public var isConfirmDeleteTrackPresented: Bool = false
+    public var tracksToDelete: [iPodTrack] = []
+    public var isConfirmDeleteTracksPresented: Bool = false
+    public var isFolderSyncModalPresented: Bool = false
+    public var isLibraryStatsModalPresented: Bool = false
 
-    @Published public var isLyricsViewerPresented: Bool = false
-    @Published public var trackForLyricsViewer: iPodTrack? = nil
-    @Published public var currentViewerLyrics: String? = nil
-    @Published public var isViewerLyricsLoading: Bool = false
-    @Published public var editModalDefaultTab: Int = 0
-    private var lyricsLoadTask: Task<Void, Never>?
+    public var isLyricsViewerPresented: Bool = false
+    public var trackForLyricsViewer: iPodTrack? = nil
+    public var currentViewerLyrics: String? = nil
+    public var isViewerLyricsLoading: Bool = false
+    public var editModalDefaultTab: Int = 0
+    @ObservationIgnored private var lyricsLoadTask: Task<Void, Never>?
 
-    @Published public var isNewPlaylistModalPresented: Bool = false
-    @Published public var isNewSmartPlaylistModalPresented: Bool = false
-    @Published public var playlistToEdit: iPodPlaylist? = nil
-    @Published public var playlistToAddSongs: iPodPlaylist? = nil
-    @Published public var playlistToDelete: iPodPlaylist? = nil
-    @Published public var isConfirmDeletePlaylistPresented: Bool = false
+    public var isNewPlaylistModalPresented: Bool = false
+    public var isNewSmartPlaylistModalPresented: Bool = false
+    public var playlistToEdit: iPodPlaylist? = nil
+    public var playlistToAddSongs: iPodPlaylist? = nil
+    public var playlistToDelete: iPodPlaylist? = nil
+    public var isConfirmDeletePlaylistPresented: Bool = false
 
     public let smartPlaylistService = SmartPlaylistService()
-    public var smartPlaylistDefinitions: [UInt32: SmartPlaylistDefinition] = [:]
+    @ObservationIgnored public var smartPlaylistDefinitions: [UInt32: SmartPlaylistDefinition] = [:]
 
-    private var cancellables = Set<AnyCancellable>()
-    private var libraryWriteTask: Task<Result<iPodDevice, Error>, Never>?
-    private var pendingIndicatorCommits = 0
-    private var subscriptionsLoadTask: Task<Void, Never>?
-    private var subscriptionsWriteTask: Task<Void, Never>?
+    @ObservationIgnored private var libraryWriteTask: Task<Result<iPodDevice, Error>, Never>?
+    @ObservationIgnored private var pendingIndicatorCommits = 0
+    @ObservationIgnored private var subscriptionsLoadTask: Task<Void, Never>?
+    @ObservationIgnored private var subscriptionsWriteTask: Task<Void, Never>?
 
-    public init() {
-        detector.$selectedDevice
-            .combineLatest(detector.$isLoadingLibrary, detector.$lastError)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                self?.objectWillChange.send()
-            }
-            .store(in: &cancellables)
-
-        loc.objectWillChange
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                self?.objectWillChange.send()
-            }
-            .store(in: &cancellables)
-
-        player.$currentTrack
-            .combineLatest(player.$isPlaying)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                self?.objectWillChange.send()
-            }
-            .store(in: &cancellables)
+    public init(detector: iPodDetector = iPodDetector()) {
+        self.detector = detector
 
         player.onBookmarkUpdated = { [weak self] trackID, positionMs in
             self?.updateBookmark(trackID: trackID, positionMs: positionMs)
         }
-
-        detector.$isLoadingLibrary
-            .filter { !$0 }
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                self?.mergePlayCountsIfAvailable()
+        detector.onSelectedDeviceChange = { [weak self] previous, current in
+            guard let self else { return }
+            self.libraryVersion &+= 1
+            if previous?.mountPath != current?.mountPath {
+                self.handleDeviceChange(mountPath: current?.mountPath)
             }
-            .store(in: &cancellables)
-
-        detector.$selectedDevice
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                self?.libraryVersion &+= 1
-            }
-            .store(in: &cancellables)
-
-        detector.$selectedDevice
-            .map { $0?.mountPath }
-            .removeDuplicates()
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] mountPath in
-                self?.handleDeviceChange(mountPath: mountPath)
-            }
-            .store(in: &cancellables)
+        }
+        detector.onLibraryLoaded = { [weak self] in
+            self?.mergePlayCountsIfAvailable()
+        }
     }
 
     private func handleDeviceChange(mountPath: URL?) {
+        AppDelegate.shared?.updateStatusItemIcon(hasDevice: mountPath != nil)
         artworkDBLoadTask?.cancel()
         artworkDBImageIDs = []
         if mountPath == nil {
@@ -580,7 +548,7 @@ public final class AppState: ObservableObject {
         let safeName = device.name.components(separatedBy: CharacterSet(charactersIn: "/:\\")).joined(separator: "_")
         let timestamp = Self.backupTimestampFormatter.string(from: Date())
         savePanel.nameFieldStringValue = "iTunesDB_\(safeName)_\(timestamp).bak"
-        savePanel.prompt = loc.language == .portuguese ? "Salvar Backup" : "Save Backup"
+        savePanel.prompt = loc.english("Save Backup", portuguese: "Salvar Backup")
         savePanel.title = loc.tr(.exportBackupButton)
 
         guard savePanel.runModal() == .OK, let destinationURL = savePanel.url else { return }
@@ -607,7 +575,7 @@ public final class AppState: ObservableObject {
         openPanel.canChooseFiles = true
         openPanel.canChooseDirectories = false
         openPanel.allowsMultipleSelection = false
-        openPanel.prompt = loc.language == .portuguese ? "Restaurar" : "Restore"
+        openPanel.prompt = loc.english("Restore", portuguese: "Restaurar")
         openPanel.title = loc.tr(.restoreFromFileButton)
 
         guard openPanel.runModal() == .OK, let fileURL = openPanel.url else { return }
@@ -641,8 +609,8 @@ public final class AppState: ObservableObject {
         beginBackgroundActivity(.deviceSync)
 
         activeBackgroundTask = BackgroundSyncTask(
-            title: loc.language == .portuguese ? "Sincronizando com o iPod..." : "Syncing with iPod...",
-            detail: loc.language == .portuguese ? "Iniciando sincronização..." : "Starting sync...",
+            title: loc.english("Syncing with iPod...", portuguese: "Sincronizando com o iPod..."),
+            detail: loc.english("Starting sync...", portuguese: "Iniciando sincronização..."),
             progress: 0.0,
             mediaDomain: .general,
             isCancellable: false
@@ -713,74 +681,63 @@ public final class AppState: ObservableObject {
     }
 
     public var activeTracks: [iPodTrack] {
-        guard let library = detector.selectedDevice?.library else {
-            return []
+        let key = libraryKey
+        return activeTracksMemo.value(for: key) {
+            let musicTracks = allTracksList.filter { !$0.isVideo && !$0.isPodcast && !$0.isAudiobook }
+            return filter(musicTracks, matching: key.query, fields: [\.title, \.artist, \.album, \.genre, \.composer])
         }
-
-        let query = normalizedSearchQuery
-        if let cached = cachedActiveTracks, cached.version == libraryVersion, cached.query == query {
-            return cached.tracks
-        }
-
-        let musicTracks = library.tracks.filter { !$0.isVideo && !$0.isPodcast && !$0.isAudiobook }
-        let result = filter(musicTracks, matching: query, fields: [\.title, \.artist, \.album, \.genre, \.composer])
-
-        cachedActiveTracks = (version: libraryVersion, query: query, tracks: result)
-        return result
     }
 
     public var currentDisplayedTracks: [iPodTrack] {
-        let currentPlaylistID = selectedPlaylist?.id
-        if let cached = cachedDisplayedTracks,
-           cached.version == libraryVersion,
-           cached.query == searchQuery,
-           cached.playlistID == currentPlaylistID,
-           cached.artist == selectedArtist,
-           cached.album == selectedAlbum,
-           cached.sortField == sortField,
-           cached.sortAscending == sortAscending {
-            return cached.tracks
-        }
-
-        let filtered: [iPodTrack]
-
-        if let selectedPlaylist {
-            let trackMap = Self.tracksByID(detector.selectedDevice?.library?.tracks ?? [])
-            let inOrderTracks = selectedPlaylist.trackIDs.compactMap { trackMap[$0] }
-            filtered = filter(inOrderTracks, matching: normalizedSearchQuery, fields: [\.title, \.artist, \.album, \.genre])
-        } else if let selectedArtist {
-            let unknownArtist = loc.tr(.unknownArtist)
-            filtered = activeTracks.filter {
-                $0.artist == selectedArtist || displayArtist(of: $0, unknown: unknownArtist) == selectedArtist
-            }
-        } else if let selectedAlbum {
-            let unknownAlbum = loc.tr(.unknownAlbum)
-            filtered = activeTracks.filter {
-                $0.album == selectedAlbum || displayAlbum(of: $0, unknown: unknownAlbum) == selectedAlbum
-            }
-        } else {
-            filtered = activeTracks
-        }
-
-        let sorted = filtered.sorted { a, b in
-            let comparison = Self.compare(a, b, by: sortField)
-            if comparison == .orderedSame {
-                return a.id < b.id
-            }
-            return sortAscending ? (comparison == .orderedAscending) : (comparison == .orderedDescending)
-        }
-
-        cachedDisplayedTracks = (
-            version: libraryVersion,
-            query: searchQuery,
-            playlistID: currentPlaylistID,
+        let key = DisplayKey(
+            library: libraryKey,
+            playlistID: selectedPlaylist?.id,
+            playlistTrackIDs: selectedPlaylist?.trackIDs ?? [],
             artist: selectedArtist,
             album: selectedAlbum,
+            albumArtist: selectedAlbumArtist,
             sortField: sortField,
-            sortAscending: sortAscending,
-            tracks: sorted
+            sortAscending: sortAscending
         )
-        return sorted
+        return displayedTracksMemo.value(for: key) {
+            tracksMatchingSelection(query: key.library.query).sorted { a, b in
+                let comparison = Self.compare(a, b, by: key.sortField)
+                if comparison == .orderedSame {
+                    return a.id < b.id
+                }
+                return comparison == (key.sortAscending ? .orderedAscending : .orderedDescending)
+            }
+        }
+    }
+
+    private func tracksMatchingSelection(query: String) -> [iPodTrack] {
+        if let selectedPlaylist {
+            let tracksByID = libraryDomainStats.tracksByID
+            let playlistTracks = selectedPlaylist.trackIDs.compactMap { tracksByID[$0] }
+            return filter(playlistTracks, matching: query, fields: [\.title, \.artist, \.album, \.genre])
+        }
+        if let selectedArtist {
+            return tracks(byArtist: selectedArtist)
+        }
+        if let selectedAlbum {
+            let unknownAlbum = loc.tr(.unknownAlbum)
+            let albumTracks = activeTracks.filter {
+                displayAlbum(of: $0, unknown: unknownAlbum).caseInsensitiveCompare(selectedAlbum) == .orderedSame
+            }
+            guard let selectedAlbumArtist else { return albumTracks }
+            let unknownArtist = loc.tr(.unknownArtist)
+            return albumTracks.filter {
+                displayArtist(of: $0, unknown: unknownArtist).caseInsensitiveCompare(selectedAlbumArtist) == .orderedSame
+            }
+        }
+        return activeTracks
+    }
+
+    public func tracks(byArtist name: String) -> [iPodTrack] {
+        let unknownArtist = loc.tr(.unknownArtist)
+        return activeTracks.filter {
+            $0.artist == name || displayArtist(of: $0, unknown: unknownArtist) == name
+        }
     }
 
     private static func compareValues<T: Comparable>(_ lhs: T, _ rhs: T) -> ComparisonResult {
@@ -821,41 +778,33 @@ public final class AppState: ObservableObject {
     }
 
     public var artistsList: [ArtistInfo] {
-        if let cached = cachedArtistsList, cached.version == libraryVersion, cached.query == searchQuery {
-            return cached.artists
+        artistsMemo.value(for: libraryKey) {
+            let unknownArtist = loc.tr(.unknownArtist)
+            return Dictionary(grouping: activeTracks) { displayArtist(of: $0, unknown: unknownArtist) }
+                .map { artist, tracks in
+                    ArtistInfo(name: artist, trackCount: tracks.count, albumCount: Set(tracks.map(\.album)).count)
+                }
+                .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         }
-
-        let unknownArtist = loc.tr(.unknownArtist)
-        var artistTracks: [String: [iPodTrack]] = [:]
-        for track in activeTracks {
-            artistTracks[displayArtist(of: track, unknown: unknownArtist), default: []].append(track)
-        }
-
-        let result = artistTracks.map { artist, tracks in
-            ArtistInfo(name: artist, trackCount: tracks.count, albumCount: Set(tracks.map(\.album)).count)
-        }.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-
-        cachedArtistsList = (version: libraryVersion, query: searchQuery, artists: result)
-        return result
     }
 
     public var albumsList: [AlbumInfo] {
-        if let cached = cachedAlbumsList, cached.version == libraryVersion, cached.query == searchQuery {
-            return cached.albums
-        }
+        albumsMemo.value(for: libraryKey) { albums(from: activeTracks) }
+    }
 
+    public func albums(from tracks: [iPodTrack]) -> [AlbumInfo] {
         let unknownAlbum = loc.tr(.unknownAlbum)
         let unknownArtist = loc.tr(.unknownArtist)
 
-        var albumTracks: [String: (title: String, artist: String, tracks: [iPodTrack])] = [:]
-        for track in activeTracks {
+        var grouped: [String: (title: String, artist: String, tracks: [iPodTrack])] = [:]
+        for track in tracks {
             let album = displayAlbum(of: track, unknown: unknownAlbum)
             let artist = displayArtist(of: track, unknown: unknownArtist)
             let key = "\(album.lowercased())|\(artist.lowercased())"
-            albumTracks[key, default: (title: album, artist: artist, tracks: [])].tracks.append(track)
+            grouped[key, default: (title: album, artist: artist, tracks: [])].tracks.append(track)
         }
 
-        let result = albumTracks.values.map { entry in
+        return grouped.values.map { entry in
             AlbumInfo(
                 title: entry.title,
                 artist: entry.artist,
@@ -870,16 +819,13 @@ public final class AppState: ObservableObject {
             }
             return titleComparison == .orderedAscending
         }
-
-        cachedAlbumsList = (version: libraryVersion, query: searchQuery, albums: result)
-        return result
     }
 
     public var missingArtworkAlbumsCount: Int {
-        albumsList.filter { album in
+        albumsList.count { album in
             guard let track = album.representativeTrack else { return false }
-            return artworkCache.artwork(for: track) == nil
-        }.count
+            return !artworkCache.hasArtwork(for: track)
+        }
     }
 
     private static let audiobookPlaylistNames: Set<String> = ["audiobooks", "livros em áudio"]
@@ -899,6 +845,15 @@ public final class AppState: ObservableObject {
         }
     }
 
+    public func filteredPlaylists(videos: Bool) -> [iPodPlaylist] {
+        let query = normalizedSearchQuery
+        let playlists = videos ? videoPlaylistsList : musicPlaylistsList
+        guard !query.isEmpty else { return playlists }
+        return playlists.filter {
+            normalized($0.name).contains(query) || normalized($0.playlistDescription).contains(query)
+        }
+    }
+
     public var playlistsList: [iPodPlaylist] {
         musicPlaylistsList
     }
@@ -912,22 +867,17 @@ public final class AppState: ObservableObject {
         public let tracksByID: [UInt32: iPodTrack]
     }
 
-    private var cachedDomainStats: (version: Int, stats: LibraryDomainStats)?
-
     public var libraryDomainStats: LibraryDomainStats {
-        if let cached = cachedDomainStats, cached.version == libraryVersion {
-            return cached.stats
-        }
-        let tracks = detector.selectedDevice?.library?.tracks ?? []
+        domainStatsMemo.value(for: libraryVersion) { Self.domainStats(for: allTracksList) }
+    }
+
+    private static func domainStats(for tracks: [iPodTrack]) -> LibraryDomainStats {
         var musicCount = 0
         var audiobookCount = 0
         var podcastCount = 0
         var unplayedPodcastCount = 0
         var videoCount = 0
-        var byID: [UInt32: iPodTrack] = [:]
-        byID.reserveCapacity(tracks.count)
         for track in tracks {
-            byID[track.id] = track
             if track.isVideo {
                 videoCount += 1
             } else if track.isPodcast {
@@ -939,16 +889,14 @@ public final class AppState: ObservableObject {
                 musicCount += 1
             }
         }
-        let stats = LibraryDomainStats(
+        return LibraryDomainStats(
             musicCount: musicCount,
             audiobookCount: audiobookCount,
             podcastCount: podcastCount,
             unplayedPodcastCount: unplayedPodcastCount,
             videoCount: videoCount,
-            tracksByID: byID
+            tracksByID: tracksByID(tracks)
         )
-        cachedDomainStats = (version: libraryVersion, stats: stats)
-        return stats
     }
 
     public var allTracksList: [iPodTrack] {
@@ -956,31 +904,33 @@ public final class AppState: ObservableObject {
     }
 
     public var allVideosList: [iPodTrack] {
-        detector.selectedDevice?.library?.tracks.filter { $0.isVideo } ?? []
+        allTracksList.filter(\.isVideo)
     }
 
     public var filteredVideosList: [iPodTrack] {
-        let videos = allVideosList
-        let byKind: [iPodTrack]
-        switch selectedVideoFilter {
-        case .all:
-            byKind = videos
-        case .movies:
-            byKind = videos.filter { $0.videoKind == .movie }
-        case .tvShows:
-            byKind = videos.filter { $0.videoKind == .tvShow }
-        case .musicVideos:
-            byKind = videos.filter { $0.videoKind == .musicVideo }
+        let key = VideoKey(library: libraryKey, filter: selectedVideoFilter)
+        return videosMemo.value(for: key) {
+            let videos = allVideosList.filter { video in
+                switch key.filter {
+                case .all: true
+                case .movies: video.videoKind == .movie
+                case .tvShows: video.videoKind == .tvShow
+                case .musicVideos: video.videoKind == .musicVideo
+                }
+            }
+            return filter(videos, matching: key.library.query, fields: [\.title, \.artist, \.tvShow, \.tvEpisode, \.videoDescription])
         }
-        return filter(byKind, matching: normalizedSearchQuery, fields: [\.title, \.artist, \.tvShow, \.tvEpisode, \.videoDescription])
     }
 
     public var allAudiobooksList: [iPodTrack] {
-        detector.selectedDevice?.library?.tracks.filter { $0.isAudiobook } ?? []
+        allTracksList.filter(\.isAudiobook)
     }
 
     public var filteredAudiobooksList: [iPodTrack] {
-        filter(allAudiobooksList, matching: normalizedSearchQuery, fields: [\.title, \.artist, \.album, \.composer])
+        let key = libraryKey
+        return audiobooksMemo.value(for: key) {
+            filter(allAudiobooksList, matching: key.query, fields: [\.title, \.artist, \.album, \.composer])
+        }
     }
 
     public func updateBookmark(trackID: UInt32, positionMs: Int) {
@@ -991,7 +941,6 @@ public final class AppState: ObservableObject {
         library.tracks[idx].bookmarkTimeMs = positionMs
         device.library = library
         detector.selectedDevice = device
-        libraryVersion += 1
     }
 
     public func resetBookmark(track: iPodTrack) {
@@ -1072,9 +1021,7 @@ public final class AppState: ObservableObject {
                     name: playlistName,
                     isMaster: false,
                     trackIDs: trackIDs,
-                    playlistDescription: loc.language == .portuguese
-                        ? "Criada no iPod (On-The-Go)"
-                        : "Created on iPod (On-The-Go)"
+                    playlistDescription: loc.english("Created on iPod (On-The-Go)", portuguese: "Criada no iPod (On-The-Go)")
                 )
                 library.playlists.append(newPlaylist)
                 consumedOTGURLs.append(otg.fileURL)
@@ -1086,7 +1033,6 @@ public final class AppState: ObservableObject {
         guard modified else { return }
         device.library = library
         detector.selectedDevice = device
-        libraryVersion += 1
 
         if importedOTGCount > 0 {
             let urlsToCleanup = consumedOTGURLs
@@ -1104,7 +1050,7 @@ public final class AppState: ObservableObject {
     }
 
     public var allPodcastsList: [iPodTrack] {
-        detector.selectedDevice?.library?.tracks.filter { $0.isPodcast } ?? []
+        allTracksList.filter(\.isPodcast)
     }
 
     public var filteredPodcastsList: [iPodTrack] {
@@ -1112,40 +1058,25 @@ public final class AppState: ObservableObject {
     }
 
     public var podcastShows: [PodcastShowInfo] {
-        if let cached = cachedPodcastShows, cached.version == libraryVersion, cached.query == searchQuery {
-            return cached.shows
+        podcastShowsMemo.value(for: libraryKey) {
+            Dictionary(grouping: filteredPodcastsList, by: \.podcastShow)
+                .map(Self.makeShow)
+                .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         }
+    }
 
-        var grouped: [String: [iPodTrack]] = [:]
-        var authorMap: [String: String] = [:]
-
-        for track in filteredPodcastsList {
-            let showName = track.podcastShow
-            grouped[showName, default: []].append(track)
-            if authorMap[showName] == nil && !track.artist.isEmpty && track.artist != "Unknown Artist" {
-                authorMap[showName] = track.artist
+    private static func makeShow(name: String, tracks: [iPodTrack]) -> PodcastShowInfo {
+        let sortedTracks = tracks.sorted { a, b in
+            if a.year != b.year && a.year > 0 && b.year > 0 {
+                return a.year > b.year
             }
+            if a.dateAdded != b.dateAdded {
+                return a.dateAdded > b.dateAdded
+            }
+            return a.id > b.id
         }
-
-        let shows = grouped.map { name, tracks in
-            let sortedTracks = tracks.sorted { a, b in
-                if a.year != b.year && a.year > 0 && b.year > 0 {
-                    return a.year > b.year
-                }
-                if a.dateAdded != b.dateAdded {
-                    return a.dateAdded > b.dateAdded
-                }
-                return a.id > b.id
-            }
-            return PodcastShowInfo(
-                name: name,
-                author: authorMap[name] ?? (sortedTracks.first?.artist ?? "Podcast"),
-                tracks: sortedTracks
-            )
-        }.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-
-        cachedPodcastShows = (version: libraryVersion, query: searchQuery, shows: shows)
-        return shows
+        let author = tracks.first { !$0.artist.isEmpty && $0.artist != "Unknown Artist" }?.artist
+        return PodcastShowInfo(name: name, author: author ?? sortedTracks.first?.artist ?? "Podcast", tracks: sortedTracks)
     }
 
     public func openAddPodcastModal(withURL url: String? = nil) {
@@ -1246,7 +1177,6 @@ public final class AppState: ObservableObject {
         library.tracks[idx].isUnplayed.toggle()
         device.library = library
         detector.selectedDevice = device
-        invalidateTrackCache()
 
         commitLibrary(device, showsSyncIndicator: false, failure: { .saveChangesError($0) })
     }
@@ -1263,7 +1193,6 @@ public final class AppState: ObservableObject {
         guard modified else { return }
         device.library = library
         detector.selectedDevice = device
-        invalidateTrackCache()
 
         commitLibrary(device, showsSyncIndicator: false, failure: { .saveChangesError($0) })
     }
@@ -1318,6 +1247,49 @@ public final class AppState: ObservableObject {
             removeArtwork: removePoster,
             newLyrics: nil
         )
+    }
+
+    public func openAlbum(_ album: AlbumInfo) {
+        clearFilters()
+        selectedTab = .albums
+        selectedAlbum = album.title
+        selectedAlbumArtist = album.artist
+        sortField = .trackNumber
+        sortAscending = true
+    }
+
+    public func firstTrack(in playlist: iPodPlaylist) -> iPodTrack? {
+        let tracksByID = libraryDomainStats.tracksByID
+        return playlist.trackIDs.lazy.compactMap { tracksByID[$0] }.first
+    }
+
+    public func isTrackSelected(_ track: iPodTrack) -> Bool {
+        selectedTrackIDs.contains(track.id) || selectedTrackID == track.id
+    }
+
+    public func selectTrackFromClick(_ track: iPodTrack, in tracks: [iPodTrack]) {
+        let modifiers = NSEvent.modifierFlags
+        selectTrack(track.id, toggle: modifiers.contains(.command), range: modifiers.contains(.shift), in: tracks)
+    }
+
+    public func togglePlayback(of track: iPodTrack, inQueue queue: [iPodTrack]) {
+        if player.currentTrack?.id == track.id {
+            player.togglePlayPause()
+        } else {
+            playTrackPreview(track, inQueue: queue)
+        }
+    }
+
+    public func toggleVideoPreview(of video: iPodTrack) {
+        if previewVideoTrack?.id == video.id {
+            stopVideoPreview()
+        } else {
+            playVideoPreview(track: video)
+        }
+    }
+
+    public func focusSearch() {
+        searchFocusRequest &+= 1
     }
 
     public func clearFilters() {
@@ -1408,15 +1380,15 @@ public final class AppState: ObservableObject {
         isImporting = true
         isSyncing = true
         importProgress = 0.0
-        importStatusText = loc.language == .portuguese ? "Iniciando importação..." : "Starting import..."
+        importStatusText = loc.english("Starting import...", portuguese: "Iniciando importação...")
 
         let urlsToImport = pendingImportURLs
         let isAudiobookOnly = urlsToImport.allSatisfy { $0.pathExtension.lowercased() == "m4b" }
         let title: String
         if isAudiobookOnly {
-            title = loc.language == .portuguese ? "Importando audiolivros..." : "Importing audiobooks..."
+            title = loc.english("Importing audiobooks...", portuguese: "Importando audiolivros...")
         } else {
-            title = loc.language == .portuguese ? "Importando músicas..." : "Importing music..."
+            title = loc.english("Importing music...", portuguese: "Importando músicas...")
         }
 
         activeBackgroundTask = BackgroundSyncTask(
@@ -1826,7 +1798,7 @@ public final class AppState: ObservableObject {
         isSearchingArtwork = true
         artworkSearchProgress = 0.0
         artworkSearchResultsPreview = []
-        artworkSearchStatusText = loc.language == .portuguese ? "Iniciando busca e sincronização de capas..." : "Starting artwork search & sync..."
+        artworkSearchStatusText = loc.english("Starting artwork search & sync...", portuguese: "Iniciando busca e sincronização de capas...")
 
         artworkSearchTask = Task { [weak self] in
             let ids = await Self.loadArtworkDBImageIDs(mountPath: mountPath)
@@ -1877,7 +1849,7 @@ public final class AppState: ObservableObject {
         }
 
         activeBackgroundTask = BackgroundSyncTask(
-            title: loc.language == .portuguese ? "Sincronizando capas no iPod..." : "Syncing artwork on iPod...",
+            title: loc.english("Syncing artwork on iPod...", portuguese: "Sincronizando capas no iPod..."),
             detail: artworkSearchStatusText,
             progress: 0.0,
             mediaDomain: domain,
@@ -1919,7 +1891,7 @@ public final class AppState: ObservableObject {
                         candidateData = art
                         break
                     }
-                    if let cached = await artworkCache.artwork(for: track),
+                    if let cached = await artworkCache.fullResolutionArtwork(for: track),
                        let jpeg = Self.convertImageToJPEGData(cached) {
                         candidateData = jpeg
                         break
@@ -1949,12 +1921,10 @@ public final class AppState: ObservableObject {
                         if let fileURL = AudioPlayerService.resolveFilePath(ipodPath: track.ipodPath, mountPath: mountURL) {
                             try? ArtworkWriter.writeArtwork(result.data, to: fileURL)
                         }
-                        if newHardwareID > 0, let trackIndex = trackIndexByID[track.id], var library = workingDevice.library,
-                           library.tracks.indices.contains(trackIndex) {
-                            library.tracks[trackIndex].artworkID = newHardwareID
-                            library.tracks[trackIndex].artworkCount = 1
-                            library.tracks[trackIndex].artworkSize = 204800
-                            workingDevice.library = library
+                        if newHardwareID > 0, let trackIndex = trackIndexByID[track.id] {
+                            workingDevice.library?.tracks[trackIndex].artworkID = newHardwareID
+                            workingDevice.library?.tracks[trackIndex].artworkCount = 1
+                            workingDevice.library?.tracks[trackIndex].artworkSize = 204800
                         }
                     }
 
@@ -2548,17 +2518,6 @@ public final class AppState: ObservableObject {
         commitLibrary(device, success: .playlistUpdatedSuccess, failure: { .updatePlaylistError($0) })
     }
 
-    public func recalculateAllSmartPlaylists() {
-        guard var device = detector.selectedDevice, var library = device.library else { return }
-        smartPlaylistService.updateAllSmartPlaylists(in: &library, definitions: &smartPlaylistDefinitions)
-        device.library = library
-        detector.selectedDevice = device
-        if let current = selectedPlaylist, let updated = library.playlists.first(where: { $0.id == current.id }) {
-            selectedPlaylist = updated
-        }
-        commitLibrary(device, success: .playlistUpdatedSuccess, failure: { .updatePlaylistError($0) })
-    }
-
     public func addTracksToPlaylist(trackIDs: [UInt32], playlist: iPodPlaylist) {
         guard var device = detector.selectedDevice, var library = device.library else { return }
         guard let idx = library.playlists.firstIndex(where: { $0.id == playlist.id }) else { return }
@@ -2608,7 +2567,7 @@ public final class AppState: ObservableObject {
         isSyncing = false
         activeBackgroundTask = nil
         endBackgroundActivity(.audioConversion)
-        convertAudioStatusText = loc.language == .portuguese ? "Conversão cancelada." : "Conversion cancelled."
+        convertAudioStatusText = loc.english("Conversion cancelled.", portuguese: "Conversão cancelada.")
     }
 
     public func selectTrack(_ id: UInt32, toggle: Bool = false, range: Bool = false, in orderedTracks: [iPodTrack] = []) {
@@ -2702,7 +2661,7 @@ public final class AppState: ObservableObject {
                     ? "Todas as \(skippedCount) músicas já estão no formato \(profile.name)!"
                     : "All \(skippedCount) songs already match \(profile.name)!"
             } else {
-                alertMessage = loc.language == .portuguese ? "Nenhuma música selecionada para conversão." : "No songs selected for conversion."
+                alertMessage = loc.english("No songs selected for conversion.", portuguese: "Nenhuma música selecionada para conversão.")
             }
             return
         }
@@ -3094,7 +3053,7 @@ public final class AppState: ObservableObject {
         guard isReverseSyncing else { return }
         reverseSyncProgress = progress.fractionCompleted
         if progress.isImportingToAppleMusic {
-            reverseSyncStatusText = loc.language == .portuguese ? "Importando para o Apple Music..." : "Importing into Apple Music..."
+            reverseSyncStatusText = loc.english("Importing into Apple Music...", portuguese: "Importando para o Apple Music...")
         } else {
             reverseSyncStatusText = loc.tr(.exportingProgress(progress.currentTrackIndex, progress.totalTracks))
         }
@@ -3174,7 +3133,7 @@ public final class AppState: ObservableObject {
             if let sourceURL, let data = AudioMetadataWriter.extractArtworkData(from: sourceURL), !data.isEmpty {
                 return data
             }
-            if let image = await artworkCache.artwork(for: track), let data = convertImageToJPEGData(image) {
+            if let image = await artworkCache.fullResolutionArtwork(for: track), let data = convertImageToJPEGData(image) {
                 return data
             }
             if let image = await artworkCache.loadArtwork(for: track, mountPath: mountPath), let data = convertImageToJPEGData(image) {
@@ -3530,9 +3489,7 @@ public final class AppState: ObservableObject {
                     self.refreshDiskHealth(device: device)
                 }
 
-                self.alertMessage = self.loc.language == .portuguese
-                    ? "Valores de diagnóstico salvos com sucesso no iPod (HDSMARTData.txt)!"
-                    : "Diagnostic values successfully saved to iPod (HDSMARTData.txt)!"
+                self.alertMessage = self.loc.english("Diagnostic values successfully saved to iPod (HDSMARTData.txt)!", portuguese: "Valores de diagnóstico salvos com sucesso no iPod (HDSMARTData.txt)!")
             } catch {
                 self.alertMessage = self.loc.language == .portuguese
                     ? "Erro ao salvar diagnóstico: \(error.localizedDescription)"
@@ -3564,7 +3521,7 @@ public final class AppState: ObservableObject {
         orphanedFilesTask?.cancel()
         isScanningOrphanedFiles = true
         orphanedFilesProgress = 0.0
-        orphanedFilesStatusText = loc.language == .portuguese ? "Procurando arquivos não indexados..." : "Searching for unindexed files..."
+        orphanedFilesStatusText = loc.english("Searching for unindexed files...", portuguese: "Procurando arquivos não indexados...")
 
         orphanedFilesTask = Task { [weak self] in
             let items = await OrphanedFilesService.scanOrphanedFiles(device: device) { [weak self] progress, status in
@@ -3683,8 +3640,8 @@ public enum PlaylistTypeFilter: String, CaseIterable, Identifiable, Sendable {
     public var id: String { rawValue }
     @MainActor public func title(loc: LocalizationManager) -> String {
         switch self {
-        case .music: return loc.language == .portuguese ? "Músicas" : "Music"
-        case .videos: return loc.language == .portuguese ? "Vídeos" : "Videos"
+        case .music: return loc.english("Music", portuguese: "Músicas")
+        case .videos: return loc.english("Videos", portuguese: "Vídeos")
         }
     }
 }

@@ -8,7 +8,7 @@ MonoPod provides native, first-class support for audiobooks (`.m4b`), ensuring t
 
 In traditional sync tools, audiobooks often mix into music playlists or accidental shuffle queues. MonoPod prevents this by placing audiobooks into an independent, dedicated section of both the macOS application and the iPod firmware:
 
-![MonoPod Audiobooks Library & Background Sync](../img/demo4.png)
+![MonoPod Audiobooks Library & Background Sync](../img/audiobooks.png)
 
 ### Key Interface Highlights
 

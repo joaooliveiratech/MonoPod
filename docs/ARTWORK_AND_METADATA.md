@@ -8,7 +8,7 @@ MonoPod features a clean-room, native artwork processing pipeline engineered spe
 
 MonoPod continuously audits your iPod library to identify tracks and albums lacking high-resolution album covers. When missing covers are detected, an intuitive visual banner prompts you to resolve them with a single click:
 
-![MonoPod Albums View & Missing Artwork Notification](../img/demo3.png)
+![MonoPod Albums View & Missing Artwork Notification](../img/albums.png)
 
 ### Domain-Isolated Search APIs
 

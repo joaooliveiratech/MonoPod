@@ -306,10 +306,6 @@ public struct DiskIOStorageStatistics: Sendable, Hashable {
     public var formattedBytesRead: String {
         ByteCountFormatter.string(fromByteCount: bytesRead, countStyle: .file)
     }
-
-    public var formattedBytesWritten: String {
-        ByteCountFormatter.string(fromByteCount: bytesWritten, countStyle: .file)
-    }
 }
 
 /// Comprehensive diagnostics and S.M.A.R.T. report for an iPod disk.

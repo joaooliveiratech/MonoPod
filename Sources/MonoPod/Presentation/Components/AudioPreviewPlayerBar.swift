@@ -2,8 +2,8 @@ import SwiftUI
 import AppKit
 
 public struct AudioPreviewPlayerBar: View {
-    @ObservedObject var appState: AppState
-    @ObservedObject var player: AudioPlayerService
+    @Bindable var appState: AppState
+    let player: AudioPlayerService
     @State private var isHoveringScrubber: Bool = false
     @State private var dragScrubProgress: Double? = nil
 
@@ -21,13 +21,14 @@ public struct AudioPreviewPlayerBar: View {
                 HStack(spacing: 16) {
                     // LEFT: Track Info & Artwork
                     HStack(spacing: 12) {
-                        artworkThumbnail(for: track)
+                        TrackArtwork(track: track, appState: appState, cornerRadius: MonoPodTheme.badgeRadius)
+                            .frame(width: 40, height: 40)
 
                         VStack(alignment: .leading, spacing: 3) {
                             HStack(spacing: 6) {
                                 Text(track.title)
                                     .font(.system(size: 13, weight: .semibold, design: .rounded))
-                                    .foregroundColor(.primary)
+                                    .foregroundStyle(.primary)
                                     .lineLimit(1)
 
                                 formatBadge(for: track)
@@ -35,14 +36,14 @@ public struct AudioPreviewPlayerBar: View {
                                 if track.bookmarkTimeMs > 0 {
                                     Image(systemName: "bookmark.fill")
                                         .font(.system(size: 10))
-                                        .foregroundColor(MonoPodTheme.accentColor)
+                                        .foregroundStyle(MonoPodTheme.accentColor)
                                         .help(appState.loc.tr(.bookmarkedAt(track.formattedBookmark)))
                                 }
                             }
 
                             Text("\(track.artist) — \(track.album)")
                                 .font(.system(size: 11, weight: .regular))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                                 .lineLimit(1)
                         }
                     }
@@ -59,17 +60,17 @@ public struct AudioPreviewPlayerBar: View {
                             } label: {
                                 Image(systemName: "backward.fill")
                                     .font(.system(size: 13, weight: .semibold))
-                                    .foregroundColor(.primary.opacity(0.85))
+                                    .foregroundStyle(.primary.opacity(0.85))
                             }
                             .buttonStyle(.plain)
-                            .help(appState.loc.language == .portuguese ? "Faixa anterior / Início" : "Previous track / Start")
+                            .help(appState.loc.english("Previous track / Start", portuguese: "Faixa anterior / Início"))
 
                             Button {
                                 player.skip(by: -15)
                             } label: {
                                 Image(systemName: "gobackward.15")
                                     .font(.system(size: 13, weight: .medium))
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                             }
                             .buttonStyle(.plain)
                             .help("-15s")
@@ -85,7 +86,7 @@ public struct AudioPreviewPlayerBar: View {
 
                                     Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                                         .font(.system(size: 14, weight: .bold))
-                                        .foregroundColor(.white)
+                                        .foregroundStyle(.white)
                                         .offset(x: player.isPlaying ? 0 : 1)
                                 }
                             }
@@ -98,7 +99,7 @@ public struct AudioPreviewPlayerBar: View {
                             } label: {
                                 Image(systemName: "goforward.15")
                                     .font(.system(size: 13, weight: .medium))
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                             }
                             .buttonStyle(.plain)
                             .help("+15s")
@@ -108,10 +109,10 @@ public struct AudioPreviewPlayerBar: View {
                             } label: {
                                 Image(systemName: "forward.fill")
                                     .font(.system(size: 13, weight: .semibold))
-                                    .foregroundColor(.primary.opacity(0.85))
+                                    .foregroundStyle(.primary.opacity(0.85))
                             }
                             .buttonStyle(.plain)
-                            .help(appState.loc.language == .portuguese ? "Próxima faixa" : "Next track")
+                            .help(appState.loc.english("Next track", portuguese: "Próxima faixa"))
                         }
 
                         let hasHours = (player.currentTrack?.durationMs ?? 0) >= 3_600_000 || player.currentTime >= 3600
@@ -121,7 +122,7 @@ public struct AudioPreviewPlayerBar: View {
                         HStack(spacing: 8) {
                             Text(currentDisplayTime)
                                 .font(.system(size: 11, weight: .medium).monospacedDigit())
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                                 .lineLimit(1)
                                 .frame(width: labelWidth, alignment: .trailing)
 
@@ -130,7 +131,7 @@ public struct AudioPreviewPlayerBar: View {
 
                             Text(player.formattedRemainingTime)
                                 .font(.system(size: 11, weight: .medium).monospacedDigit())
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                                 .lineLimit(1)
                                 .frame(width: labelWidth, alignment: .leading)
                         }
@@ -158,11 +159,11 @@ public struct AudioPreviewPlayerBar: View {
                         } label: {
                             Text(String(format: "%.2gx", player.playbackRate))
                                 .font(.system(size: 11, weight: .bold, design: .rounded))
-                                .foregroundColor(player.playbackRate != 1.0 ? MonoPodTheme.accentColor : .secondary)
+                                .foregroundStyle(player.playbackRate != 1.0 ? MonoPodTheme.accentColor : .secondary)
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 3)
                                 .background(
-                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    RoundedRectangle(cornerRadius: MonoPodTheme.badgeRadius, style: .continuous)
                                         .fill(player.playbackRate != 1.0 ? MonoPodTheme.accentColor.opacity(0.18) : Color.primary.opacity(0.06))
                                 )
                         }
@@ -181,10 +182,10 @@ public struct AudioPreviewPlayerBar: View {
                         } label: {
                             Image(systemName: track.hasLyrics ? "quote.bubble.fill" : "quote.bubble")
                                 .font(.system(size: 13, weight: .medium))
-                                .foregroundColor(appState.isLyricsViewerPresented ? MonoPodTheme.accentColor : (track.hasLyrics ? .primary : .secondary))
+                                .foregroundStyle(appState.isLyricsViewerPresented ? MonoPodTheme.accentColor : (track.hasLyrics ? .primary : .secondary))
                                 .padding(5)
                                 .background(
-                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    RoundedRectangle(cornerRadius: MonoPodTheme.badgeRadius, style: .continuous)
                                         .fill(appState.isLyricsViewerPresented ? MonoPodTheme.accentColor.opacity(0.18) : Color.clear)
                                 )
                         }
@@ -201,7 +202,7 @@ public struct AudioPreviewPlayerBar: View {
                             } label: {
                                 Image(systemName: volumeIconName)
                                     .font(.system(size: 12))
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                                     .frame(width: 16)
                             }
                             .buttonStyle(.plain)
@@ -215,6 +216,7 @@ public struct AudioPreviewPlayerBar: View {
                                     }
                                 }
                             ), in: 0...1)
+                            .tint(MonoPodTheme.accentColor)
                             .frame(width: 76)
                             .controlSize(.mini)
                         }
@@ -227,7 +229,7 @@ public struct AudioPreviewPlayerBar: View {
                         } label: {
                             Image(systemName: "xmark")
                                 .font(.system(size: 10, weight: .bold))
-                                .foregroundColor(.secondary.opacity(0.8))
+                                .foregroundStyle(.secondary.opacity(0.8))
                                 .padding(5)
                                 .background(Color.primary.opacity(0.06))
                                 .clipShape(Circle())
@@ -247,10 +249,7 @@ public struct AudioPreviewPlayerBar: View {
 
     private var currentDisplayTime: String {
         if let drag = dragScrubProgress {
-            let sec = drag * player.duration
-            let mins = Int(sec) / 60
-            let s = Int(sec) % 60
-            return String(format: "%d:%02d", mins, s)
+            return iPodTrack.formatClock(seconds: drag * player.duration)
         }
         return player.formattedCurrentTime
     }
@@ -319,50 +318,12 @@ public struct AudioPreviewPlayerBar: View {
         }
     }
 
-    @ViewBuilder
-    private func artworkThumbnail(for track: iPodTrack) -> some View {
-        let art = appState.artworkCache.artwork(for: track)
-        if let art {
-            Image(nsImage: art)
-                .resizable()
-                .aspectRatio(contentMode: .fill)
-                .frame(width: 40, height: 40)
-                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                .shadow(color: Color.black.opacity(0.12), radius: 3, x: 0, y: 1)
-        } else {
-            ZStack {
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(MonoPodTheme.accentColor.opacity(0.12))
-                    .frame(width: 40, height: 40)
-
-                Image(systemName: "music.note")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundColor(MonoPodTheme.accentColor)
-            }
-        }
-    }
-
-    @ViewBuilder
     private func formatBadge(for track: iPodTrack) -> some View {
-        let fmt = track.fileFormat.lowercased()
-        let khz = String(format: "%.1f kHz", Double(track.sampleRate > 0 ? track.sampleRate : 44100) / 1000.0)
-            .replacingOccurrences(of: ".0 kHz", with: " kHz")
-        if fmt == "alac" {
-            Text("ALAC • \(khz)")
-                .font(.system(size: 9, weight: .bold, design: .rounded))
-                .padding(.horizontal, 5)
-                .padding(.vertical, 1.5)
-                .background(Color.green.opacity(0.18))
-                .foregroundColor(.green)
-                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-        } else {
-            Text("\(track.fileFormat.uppercased()) • \(khz)")
-                .font(.system(size: 9, weight: .bold, design: .rounded))
-                .padding(.horizontal, 5)
-                .padding(.vertical, 1.5)
-                .background(Color.secondary.opacity(0.12))
-                .foregroundColor(.secondary)
-                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-        }
+        let sampleRate = Double(track.sampleRate > 0 ? track.sampleRate : 44_100) / 1000
+        let isLossless = track.fileFormat.lowercased() == "alac"
+        return MonoPodBadge(
+            "\(track.fileFormat.uppercased()) · \(sampleRate.formatted(.number.precision(.fractionLength(0...1)))) kHz",
+            tint: isLossless ? Color(nsColor: .systemGreen) : .secondary
+        )
     }
 }

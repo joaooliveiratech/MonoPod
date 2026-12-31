@@ -2,14 +2,12 @@ import SwiftUI
 import AppKit
 import ImageIO
 
-public struct PodcastsView: View {
-    @ObservedObject var appState: AppState
+struct PodcastsView: View {
+    let appState: AppState
     @AppStorage("podcastFilterOnlyUnplayed") private var showOnlyUnplayed: Bool = false
     @State private var selectedEpisodeForDetail: iPodTrack? = nil
 
-    private static let gridColumns = [GridItem(.adaptive(minimum: 160), spacing: 20)]
-
-    public var body: some View {
+    var body: some View {
         let shows = appState.podcastShows
         Group {
             if shows.isEmpty {
@@ -19,7 +17,6 @@ public struct PodcastsView: View {
                 PodcastShowDetailView(
                     show: show,
                     appState: appState,
-                    artworkCache: appState.artworkCache,
                     subscriptionArtworkURL: subscriptionArtworkURLs[show.name.lowercased()],
                     showOnlyUnplayed: $showOnlyUnplayed,
                     selectedEpisodeForDetail: $selectedEpisodeForDetail
@@ -45,124 +42,97 @@ public struct PodcastsView: View {
         return urls
     }
 
-    @ViewBuilder
     private var emptyState: some View {
         let loc = appState.loc
-        let query = appState.searchQuery.trimmingCharacters(in: .whitespaces)
-        if query.isEmpty {
-            MonoPodEmptyState(
-                systemImage: "antenna.radiowaves.left.and.right",
-                title: loc.tr(.noPodcastsFound),
-                message: loc.tr(.noPodcastsDetail)
-            ) {
-                Button {
-                    appState.openAddPodcastModal()
-                } label: {
-                    Label(loc.tr(.addPodcast), systemImage: "plus")
-                }
-                .buttonStyle(LiquidGlassButton(isProminent: true))
+        return LibraryEmptyState(
+            appState: appState,
+            systemImage: "antenna.radiowaves.left.and.right",
+            title: loc.tr(.noPodcastsFound),
+            message: loc.tr(.noPodcastsDetail),
+            noMatches: ("No podcasts match", "Nenhum podcast corresponde a")
+        ) {
+            Button {
+                appState.openAddPodcastModal()
+            } label: {
+                Label(loc.tr(.addPodcast), systemImage: "plus")
             }
-        } else {
-            MonoPodEmptyState(
-                systemImage: "magnifyingglass",
-                title: loc.english("No Results", portuguese: "Nenhum Resultado"),
-                message: loc.english("No podcasts match “\(query)”.", portuguese: "Nenhum podcast corresponde a “\(query)”.")
-            ) {
-                Button(loc.english("Clear Search", portuguese: "Limpar Busca")) {
-                    appState.searchQuery = ""
-                }
-                .buttonStyle(LiquidGlassButton(isProminent: false))
-            }
+            .buttonStyle(LiquidGlassButton(isProminent: true))
         }
     }
 
     private func showsGrid(_ shows: [PodcastShowInfo]) -> some View {
         let artworkURLs = subscriptionArtworkURLs
         return ScrollView {
-            LazyVGrid(columns: Self.gridColumns, alignment: .leading, spacing: 20) {
+            LazyVGrid(columns: LibraryLayout.gridColumns, alignment: .leading, spacing: LibraryLayout.gridSpacing) {
                 ForEach(shows) { show in
                     PodcastShowCardView(
                         show: show,
                         appState: appState,
-                        artworkCache: appState.artworkCache,
                         subscriptionArtworkURL: artworkURLs[show.name.lowercased()]
                     )
                 }
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 16)
-            .padding(.bottom, 24)
+            .padding(.horizontal, LibraryLayout.pagePadding)
+            .padding(.vertical, LibraryLayout.gridSpacing)
         }
     }
 }
 
 private struct PodcastShowCardView: View {
     let show: PodcastShowInfo
-    @ObservedObject var appState: AppState
-    let artworkCache: ArtworkCache
+    let appState: AppState
     let subscriptionArtworkURL: URL?
 
     var body: some View {
         let loc = appState.loc
         let unplayedCount = show.unplayedCount
         Button {
-            withAnimation(.easeOut(duration: 0.2)) {
+            withAnimation(MonoPodTheme.Motion.standard) {
                 appState.selectedPodcastShow = show.name
             }
         } label: {
-            VStack(alignment: .leading, spacing: 8) {
-                PodcastShowArtworkView(
-                    show: show,
-                    artworkCache: artworkCache,
-                    mountPath: appState.detector.selectedDevice?.mountPath,
-                    subscriptionArtworkURL: subscriptionArtworkURL
-                )
-                .aspectRatio(1, contentMode: .fit)
-                .overlay(alignment: .topTrailing) {
-                    if unplayedCount > 0 {
-                        UnplayedCountBadge(count: unplayedCount)
-                            .padding(8)
+            LibraryCard(title: show.name, subtitle: show.author) {
+                PodcastShowArtworkView(show: show, appState: appState, subscriptionArtworkURL: subscriptionArtworkURL)
+                    .overlay(alignment: .topTrailing) {
+                        if unplayedCount > 0 {
+                            UnplayedCountBadge(count: unplayedCount)
+                                .padding(8)
+                        }
                     }
-                }
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(show.name)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-
-                    Text(show.author)
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
             }
-            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(show.name)
         .accessibilityValue(loc.tr(.unplayedBadge(unplayedCount)))
-        .contextMenu {
-            Button {
-                appState.markAllEpisodes(in: show.name, unplayed: false)
-            } label: {
-                Label(loc.tr(.markAsPlayed), systemImage: "checkmark.circle")
-            }
+        .contextMenu { PodcastShowMenuItems(show: show, appState: appState) }
+    }
+}
+
+private struct PodcastShowMenuItems: View {
+    let show: PodcastShowInfo
+    let appState: AppState
+
+    var body: some View {
+        let loc = appState.loc
+        Button {
+            appState.markAllEpisodes(in: show.name, unplayed: false)
+        } label: {
+            Label(loc.tr(.markAsPlayed), systemImage: "checkmark.circle")
+        }
+
+        Button {
+            appState.markAllEpisodes(in: show.name, unplayed: true)
+        } label: {
+            Label(loc.tr(.markAsUnplayed), systemImage: "circle.fill")
+        }
+
+        if let feedURL = show.validatedFeedURL {
+            Divider()
 
             Button {
-                appState.markAllEpisodes(in: show.name, unplayed: true)
+                appState.openAddPodcastModal(withURL: feedURL)
             } label: {
-                Label(loc.tr(.markAsUnplayed), systemImage: "circle.fill")
-            }
-
-            if let feedURL = show.validatedFeedURL {
-                Divider()
-
-                Button {
-                    appState.openAddPodcastModal(withURL: feedURL)
-                } label: {
-                    Label(loc.english("Check for New Episodes…", portuguese: "Procurar Novos Episódios…"), systemImage: "arrow.clockwise")
-                }
+                Label(loc.english("Check for New Episodes…", portuguese: "Procurar Novos Episódios…"), systemImage: "arrow.clockwise")
             }
         }
     }
@@ -183,8 +153,7 @@ private struct UnplayedCountBadge: View {
 
 private struct PodcastShowDetailView: View {
     let show: PodcastShowInfo
-    @ObservedObject var appState: AppState
-    let artworkCache: ArtworkCache
+    let appState: AppState
     let subscriptionArtworkURL: URL?
     @Binding var showOnlyUnplayed: Bool
     @Binding var selectedEpisodeForDetail: iPodTrack?
@@ -206,143 +175,70 @@ private struct PodcastShowDetailView: View {
         let episodes = showOnlyUnplayed ? show.tracks.filter(\.isUnplayed) : show.tracks
         let playableQueue = show.tracks.filter { !$0.isVideoPodcast }
 
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                backButton
-                    .padding(.bottom, 16)
-
-                header(unplayedCount: unplayedCount, playableQueue: playableQueue)
-                    .padding(.bottom, 24)
-
-                episodesHeader(unplayedCount: unplayedCount)
-                    .padding(.bottom, 8)
-
-                if episodes.isEmpty {
-                    allPlayedState
-                } else {
-                    ForEach(episodes) { track in
-                        PodcastEpisodeRowView(
-                            track: track,
-                            appState: appState,
-                            playableQueue: playableQueue,
-                            onShowDetails: { selectedEpisodeForDetail = track }
-                        )
-                    }
+        VStack(spacing: 0) {
+            LibraryDetailBar(backTitle: appState.loc.tr(.podcastShows)) {
+                withAnimation(MonoPodTheme.Motion.standard) { appState.selectedPodcastShow = nil }
+            } actions: {
+                LibraryMoreMenu {
+                    PodcastShowMenuItems(show: show, appState: appState)
                 }
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 16)
-            .padding(.bottom, 24)
-        }
-    }
 
-    private var backButton: some View {
-        Button {
-            withAnimation(.easeOut(duration: 0.2)) {
-                appState.selectedPodcastShow = nil
+            ScrollView {
+                VStack(alignment: .leading, spacing: LibraryLayout.sectionSpacing) {
+                    header(unplayedCount: unplayedCount, playableQueue: playableQueue)
+
+                    VStack(spacing: 0) {
+                        episodesHeader(unplayedCount: unplayedCount)
+                            .padding(.horizontal, LibraryLayout.pagePadding)
+
+                        if episodes.isEmpty {
+                            allPlayedState
+                        } else {
+                            LazyVStack(spacing: 0) {
+                                ForEach(episodes) { track in
+                                    PodcastEpisodeRowView(
+                                        track: track,
+                                        appState: appState,
+                                        playableQueue: playableQueue,
+                                        onShowDetails: { selectedEpisodeForDetail = track }
+                                    )
+                                }
+                            }
+                            .padding(.horizontal, LibraryLayout.rowInset)
+                            .padding(.vertical, 8)
+                        }
+                    }
+                }
+                .padding(.bottom, LibraryLayout.pagePadding)
             }
-        } label: {
-            HStack(spacing: 4) {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 12, weight: .semibold))
-                Text(appState.loc.tr(.podcastShows))
-                    .font(.system(size: 13, weight: .medium))
-            }
-            .foregroundStyle(MonoPodTheme.accentColor)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
     }
 
     private func header(unplayedCount: Int, playableQueue: [iPodTrack]) -> some View {
         let loc = appState.loc
-        return HStack(alignment: .bottom, spacing: 20) {
-            PodcastShowArtworkView(
-                show: show,
-                artworkCache: artworkCache,
-                mountPath: appState.detector.selectedDevice?.mountPath,
-                subscriptionArtworkURL: subscriptionArtworkURL
-            )
-            .frame(width: 180, height: 180)
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text(verbatim: "PODCAST")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.secondary)
-
-                Text(show.name)
-                    .font(.system(size: 28, weight: .bold))
-                    .foregroundStyle(.primary)
-                    .lineLimit(2)
-
-                Text(metaLine(unplayedCount: unplayedCount))
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-
-                HStack(spacing: 8) {
-                    Button {
-                        play(playableQueue)
-                    } label: {
-                        Label(loc.tr(.playAll), systemImage: "play.fill")
-                    }
-                    .buttonStyle(LiquidGlassButton(isProminent: true))
-                    .disabled(show.tracks.isEmpty)
-
-                    Button {
-                        play(playableQueue.shuffled())
-                    } label: {
-                        Label(loc.tr(.shuffle), systemImage: "shuffle")
-                    }
-                    .buttonStyle(LiquidGlassButton())
-                    .disabled(playableQueue.isEmpty)
-
-                    showActionsMenu
-                }
-                .padding(.top, 8)
-            }
-
-            Spacer(minLength: 0)
-        }
-    }
-
-    private var showActionsMenu: some View {
-        let loc = appState.loc
-        let moreTitle = loc.english("More Actions", portuguese: "Mais Ações")
-        return Menu {
-            Button {
-                appState.markAllEpisodes(in: show.name, unplayed: false)
-            } label: {
-                Label(loc.tr(.markAsPlayed), systemImage: "checkmark.circle")
-            }
-
-            Button {
-                appState.markAllEpisodes(in: show.name, unplayed: true)
-            } label: {
-                Label(loc.tr(.markAsUnplayed), systemImage: "circle.fill")
-            }
-
-            if let feedURL = show.validatedFeedURL {
-                Divider()
-
+        return LibraryDetailHeader(
+            eyebrow: "Podcast",
+            title: show.name,
+            subtitle: show.author,
+            metadata: [
+                loc.count(show.totalEpisodes, english: ("episode", "episodes"), portuguese: ("episódio", "episódios")),
+                unplayedCount > 0 ? loc.tr(.unplayedBadge(unplayedCount)) : nil
+            ]
+        ) {
+            PodcastShowArtworkView(show: show, appState: appState, subscriptionArtworkURL: subscriptionArtworkURL)
+        } actions: {
+            if playableQueue.isEmpty, let firstVideo = show.tracks.first(where: \.isVideoPodcast) {
                 Button {
-                    appState.openAddPodcastModal(withURL: feedURL)
+                    appState.playVideoPreview(track: firstVideo)
                 } label: {
-                    Label(loc.english("Check for New Episodes…", portuguese: "Procurar Novos Episódios…"), systemImage: "arrow.clockwise")
+                    Label(loc.tr(.playAll), systemImage: "play.fill")
                 }
+                .buttonStyle(LiquidGlassButton(isProminent: true))
+            } else {
+                PlaybackActions(tracks: playableQueue, appState: appState)
             }
-        } label: {
-            Image(systemName: "ellipsis")
-                .font(.system(size: 13, weight: .semibold))
-                .frame(width: 28, height: 28)
-                .background(Circle().fill(Color.primary.opacity(0.08)))
-                .contentShape(Circle())
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .help(moreTitle)
-        .accessibilityLabel(moreTitle)
     }
 
     private func episodesHeader(unplayedCount: Int) -> some View {
@@ -381,31 +277,11 @@ private struct PodcastShowDetailView: View {
         .frame(minHeight: 240)
     }
 
-    private func metaLine(unplayedCount: Int) -> String {
-        let loc = appState.loc
-        let count = show.totalEpisodes
-        let episodes = loc.language == .portuguese
-            ? "\(count) \(count == 1 ? "episódio" : "episódios")"
-            : "\(count) \(count == 1 ? "episode" : "episodes")"
-        var parts = [show.author, episodes]
-        if unplayedCount > 0 {
-            parts.append(loc.tr(.unplayedBadge(unplayedCount)))
-        }
-        return parts.filter { !$0.isEmpty }.joined(separator: " · ")
-    }
-
-    private func play(_ queue: [iPodTrack]) {
-        if let first = queue.first {
-            appState.playTrackPreview(first, inQueue: queue)
-        } else if let firstVideo = show.tracks.first(where: \.isVideoPodcast) {
-            appState.playVideoPreview(track: firstVideo)
-        }
-    }
 }
 
 private struct PodcastEpisodeRowView: View {
     let track: iPodTrack
-    @ObservedObject var appState: AppState
+    let appState: AppState
     let playableQueue: [iPodTrack]
     let onShowDetails: () -> Void
 
@@ -432,76 +308,28 @@ private struct PodcastEpisodeRowView: View {
             .help(playedToggleTitle)
             .accessibilityLabel(playedToggleTitle)
 
-            Button(action: play) {
-                Image(systemName: isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(MonoPodTheme.accentColor)
-                    .frame(width: 20, height: 28)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .opacity(isHovered || isCurrent ? 1 : 0)
-            .help(isPlaying ? loc.tr(.pausePreview) : loc.tr(.playPreview))
-            .accessibilityLabel(isPlaying ? loc.tr(.pausePreview) : loc.tr(.playPreview))
+            LibraryPlayIndicator(
+                index: nil,
+                isHovered: isHovered,
+                isActive: isCurrent,
+                isPlaying: isPlaying,
+                onPlay: play
+            )
 
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(track.title)
-                        .font(.system(size: 13, weight: track.isUnplayed ? .semibold : .regular))
-                        .foregroundStyle(isCurrent ? AnyShapeStyle(MonoPodTheme.accentColor) : AnyShapeStyle(.primary))
-                        .lineLimit(1)
+            LibraryRowTitle(
+                title: track.title,
+                subtitle: subtitle,
+                isActive: isCurrent,
+                symbol: track.isVideoPodcast ? "film" : nil
+            )
 
-                    if track.isVideoPodcast {
-                        Image(systemName: "film")
-                            .font(.system(size: 10))
-                            .foregroundStyle(.secondary)
-                            .help(loc.english("Video", portuguese: "Vídeo"))
-                            .accessibilityLabel(loc.english("Video", portuguese: "Vídeo"))
-                    }
-                }
+            LibraryRowValue(track.formattedDuration, width: 64)
 
-                if let subtitle = subtitle {
-                    Text(subtitle)
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            LibraryRowValue(track.formattedSize, width: 64)
 
-            Text(track.formattedDuration)
-                .font(.system(size: 12).monospacedDigit())
-                .foregroundStyle(.secondary)
-                .frame(width: 64, alignment: .trailing)
-
-            Text(track.formattedSize)
-                .font(.system(size: 12).monospacedDigit())
-                .foregroundStyle(.secondary)
-                .frame(width: 64, alignment: .trailing)
-
-            Menu {
-                menuItems
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 24, height: 24)
-                    .contentShape(Rectangle())
-            }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .help(loc.english("More Actions", portuguese: "Mais Ações"))
-            .accessibilityLabel(loc.english("More Actions", portuguese: "Mais Ações"))
+            LibraryMoreMenu { menuItems }
         }
-        .padding(.horizontal, 8)
-        .frame(minHeight: 44)
-        .background(
-            RoundedRectangle(cornerRadius: MonoPodTheme.smallRadius, style: .continuous)
-                .fill(isHovered ? Color.primary.opacity(0.04) : Color.clear)
-        )
-        .contentShape(Rectangle())
-        .onHover { isHovered = $0 }
+        .libraryRow { isHovered = $0 }
         .onTapGesture(count: 2, perform: onShowDetails)
         .contextMenu { menuItems }
     }
@@ -559,49 +387,38 @@ private struct PodcastEpisodeRowView: View {
 
 private struct PodcastShowArtworkView: View {
     let show: PodcastShowInfo
-    @ObservedObject var artworkCache: ArtworkCache
-    let mountPath: URL?
+    let appState: AppState
     let subscriptionArtworkURL: URL?
 
-    var body: some View {
-        let image = show.artworkTrack.flatMap { artworkCache.artwork(for: $0) }
-        ZStack {
-            if let image {
-                Image(nsImage: image)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
-            } else {
-                Rectangle()
-                    .fill(.quaternary)
-                    .overlay(
-                        Image(systemName: "antenna.radiowaves.left.and.right")
-                            .font(.system(size: 32, weight: .regular))
-                            .foregroundStyle(.tertiary)
-                    )
-            }
-        }
-        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
-        .clipShape(RoundedRectangle(cornerRadius: MonoPodTheme.cardRadius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: MonoPodTheme.cardRadius, style: .continuous)
-                .strokeBorder(MonoPodTheme.subtleBorder, lineWidth: 0.5)
-        )
-        .accessibilityHidden(true)
-        .task(id: show.id) {
-            await loadArtwork()
-        }
+    @State private var image: NSImage?
+
+    private struct LoadRequest: Equatable {
+        let showID: String
+        let artworkURL: URL?
+        let revision: Int
     }
 
-    private func loadArtwork() async {
-        guard let track = show.artworkTrack, artworkCache.artwork(for: track) == nil else { return }
-        if let mountPath, await artworkCache.loadArtwork(for: track, mountPath: mountPath) != nil {
+    var body: some View {
+        let cache = appState.artworkCache
+        let cached = show.artworkTrack.flatMap { cache.artwork(for: $0) }
+        LibraryArtwork(image: cached ?? image, symbol: "antenna.radiowaves.left.and.right")
+            .task(id: LoadRequest(showID: show.id, artworkURL: subscriptionArtworkURL, revision: cache.revision)) {
+                await loadArtwork(from: cache)
+            }
+    }
+
+    private func loadArtwork(from cache: ArtworkCache) async {
+        guard let track = show.artworkTrack, cache.artwork(for: track) == nil else { return }
+        if let mountPath = appState.detector.selectedDevice?.mountPath,
+           let loaded = await cache.loadArtwork(for: track, mountPath: mountPath) {
+            image = loaded
             return
         }
         guard let subscriptionArtworkURL,
               let remoteImage = await RemoteArtworkLoader.image(from: subscriptionArtworkURL),
               !Task.isCancelled,
-              artworkCache.artwork(for: track) == nil else { return }
-        artworkCache.saveImage(remoteImage, for: track)
+              cache.artwork(for: track) == nil else { return }
+        cache.saveImage(remoteImage, for: track)
     }
 }
 

@@ -51,21 +51,6 @@ public enum SubtitleService {
         }
     }
 
-    /// Parses an SRT file into an array of SubtitleCue
-    public static func parseSRT(at url: URL) throws -> [SubtitleCue] {
-        let data = try Data(contentsOf: url)
-        let content: String
-        if let utf8 = String(data: data, encoding: .utf8) {
-            content = utf8
-        } else if let latin1 = String(data: data, encoding: .isoLatin1) {
-            content = latin1
-        } else {
-            content = String(decoding: data, as: UTF8.self)
-        }
-
-        return parseSRTString(content)
-    }
-
     /// Parses SRT text content
     public static func parseSRTString(_ rawText: String) -> [SubtitleCue] {
         var cleaned = rawText.replacingOccurrences(of: "\u{FEFF}", with: "")

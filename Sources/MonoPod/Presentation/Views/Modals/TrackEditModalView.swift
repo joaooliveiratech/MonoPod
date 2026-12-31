@@ -94,7 +94,7 @@ public final class TrackEditDraft: ObservableObject {
 
 public struct TrackEditModalView: View {
     public let track: iPodTrack
-    @ObservedObject var appState: AppState
+    @Bindable var appState: AppState
     @StateObject private var draft: TrackEditDraft
     @StateObject private var artwork = EditorArtworkModel()
     @State private var selectedTab: EditorTab
@@ -411,7 +411,7 @@ enum EditorTab: Hashable {
         switch self {
         case .details: return loc.tr(.lyricsTabMetadata)
         case .lyrics: return loc.tr(.lyricsTabLyrics)
-        case .playback: return loc.language == .portuguese ? "Reprodução" : "Playback"
+        case .playback: return loc.english("Playback", portuguese: "Reprodução")
         }
     }
 }
@@ -649,7 +649,7 @@ struct EditorPlaybackOptionsSection: View {
                                 Button(isPortuguese ? "0%" : "0%") {
                                     volumeAdjustment.wrappedValue = 0
                                 }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(MonoPodToolbarButtonStyle())
                                 .controlSize(.mini)
                                 .disabled(volumeAdjustment.wrappedValue == 0)
                             }
@@ -963,7 +963,7 @@ public struct BatchTrackEditChanges: Sendable {
 
 public struct BatchTrackEditModalView: View {
     public let tracks: [iPodTrack]
-    @ObservedObject var appState: AppState
+    @Bindable var appState: AppState
     @StateObject private var artwork = EditorArtworkModel()
 
     @State private var artist: String

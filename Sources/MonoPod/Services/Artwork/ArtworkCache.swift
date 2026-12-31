@@ -1,56 +1,64 @@
 import AppKit
 import AVFoundation
 import Foundation
+import Observation
 
 /// Bounded, thread-safe artwork cache with background disk I/O and in-flight request coalescing.
 @MainActor
-public final class ArtworkCache: ObservableObject {
-    @Published public private(set) var images: [String: NSImage] = [:]
-    @Published public private(set) var playlistImages: [UInt32: NSImage] = [:]
+@Observable
+public final class ArtworkCache {
+    public nonisolated static let displayPixelSize = 480
+    private nonisolated static let storagePixelSize = 1200
 
-    private var artworkIDImages: [UInt32: NSImage] = [:]
-    private var artworkIDOrder: [UInt32] = []
-    private var lruOrder: [String] = []
+    public private(set) var revision = 0
+    private var resolvedKeys: Set<String> = []
+
+    @ObservationIgnored private var images: [String: NSImage] = [:]
+    @ObservationIgnored private var playlistImages: [UInt32: NSImage] = [:]
+    @ObservationIgnored private var artworkIDImages: [UInt32: NSImage] = [:]
+    @ObservationIgnored private var artworkIDOrder: [UInt32] = []
+    @ObservationIgnored private var lruOrder: [String] = []
     private let maxInMemoryEntries = 250
 
-    private var inflightTasks: [String: Task<NSImage?, Never>] = [:]
-    private var playlistInflight = Set<UInt32>()
-    private var playlistNoArtwork = Set<UInt32>()
-    private var noArtwork = Set<String>()
-    private var dbParser: ArtworkDBParser?
-    private var dbParserTask: Task<ArtworkDBParser, Never>?
-    private var currentMountURL: URL?
+    @ObservationIgnored private var inflightTasks: [String: Task<NSImage?, Never>] = [:]
+    @ObservationIgnored private var playlistNoArtwork = Set<UInt32>()
+    @ObservationIgnored private var noArtwork = Set<String>()
+    @ObservationIgnored private var dbParser: ArtworkDBParser?
+    @ObservationIgnored private var dbParserTask: Task<ArtworkDBParser, Never>?
+    @ObservationIgnored private var currentMountURL: URL?
 
     public init() {}
 
     // MARK: - Playlist Artwork
 
-    public func playlistArtwork(for playlistID: UInt32, mountPath: URL?) -> NSImage? {
+    public func playlistArtwork(for playlistID: UInt32) -> NSImage? {
+        _ = revision
+        return playlistImages[playlistID]
+    }
+
+    @discardableResult
+    public func loadPlaylistArtwork(for playlistID: UInt32, mountPath: URL) async -> NSImage? {
         if let cached = playlistImages[playlistID] {
             return cached
         }
-        guard let mountPath, !playlistInflight.contains(playlistID), !playlistNoArtwork.contains(playlistID) else { return nil }
-        playlistInflight.insert(playlistID)
+        guard !playlistNoArtwork.contains(playlistID) else { return nil }
         let fileURL = mountPath.appendingPathComponent("iPod_Control/MonoPod/Playlists/\(playlistID).jpg")
-
-        Task.detached(priority: .utility) { [weak self] in
-            let loaded = ImageProcessing.nsImage(from: fileURL, maxPixelSize: 600)
-            await MainActor.run {
-                guard let self else { return }
-                self.playlistInflight.remove(playlistID)
-                if let loaded {
-                    self.playlistImages[playlistID] = loaded
-                    self.playlistNoArtwork.remove(playlistID)
-                } else {
-                    self.playlistNoArtwork.insert(playlistID)
-                }
-            }
+        let loaded = await Task.detached(priority: .utility) {
+            FileManager.default.fileExists(atPath: fileURL.path)
+                ? ImageProcessing.nsImage(from: fileURL, maxPixelSize: Self.displayPixelSize)
+                : nil
+        }.value
+        if let loaded {
+            playlistImages[playlistID] = loaded
+        } else {
+            playlistNoArtwork.insert(playlistID)
         }
-        return nil
+        return loaded
     }
 
     public func setPlaylistArtwork(_ image: NSImage?, for playlistID: UInt32, mountPath: URL?) {
         guard let mountPath else { return }
+        defer { revision &+= 1 }
         let dirURL = mountPath.appendingPathComponent("iPod_Control/MonoPod/Playlists", isDirectory: true)
         let fileURL = dirURL.appendingPathComponent("\(playlistID).jpg")
 
@@ -66,6 +74,7 @@ public final class ArtworkCache: ObservableObject {
             }
         } else {
             playlistImages.removeValue(forKey: playlistID)
+            playlistNoArtwork.insert(playlistID)
             Task.detached(priority: .utility) {
                 try? FileManager.default.removeItem(at: fileURL)
             }
@@ -74,7 +83,20 @@ public final class ArtworkCache: ObservableObject {
 
     // MARK: - Track Artwork Lookup & Loading
 
+    public func hasArtwork(for track: iPodTrack) -> Bool {
+        track.hasArtwork || resolvedKeys.contains(cacheKey(for: track))
+    }
+
+    public func fullResolutionArtwork(for track: iPodTrack) async -> NSImage? {
+        let candidates = Self.diskCacheURLs(for: cacheKey(for: track))
+        let stored = await Task.detached(priority: .userInitiated) {
+            Self.firstImage(at: candidates, maxPixelSize: Self.storagePixelSize)
+        }.value
+        return stored ?? artwork(for: track)
+    }
+
     public func artwork(for track: iPodTrack) -> NSImage? {
+        _ = revision
         if track.artworkID > 0, let img = artworkIDImages[track.artworkID] {
             return img
         }
@@ -157,7 +179,7 @@ public final class ArtworkCache: ObservableObject {
                     artDir.appendingPathComponent("\(showKey).jpg"),
                     artDir.appendingPathComponent("\(showName).jpg")
                 ] where FileManager.default.fileExists(atPath: candidate.path) {
-                    if let img = ImageProcessing.nsImage(from: candidate, maxPixelSize: 1200) {
+                    if let img = ImageProcessing.nsImage(from: candidate, maxPixelSize: Self.displayPixelSize) {
                         return img
                     }
                 }
@@ -171,18 +193,9 @@ public final class ArtworkCache: ObservableObject {
         }
 
         // 3. Local disk cache (background)
-        let primaryURL = Self.diskCacheURL(for: key)
-        let legacyURL = Self.legacyDiskCacheURL(for: key)
-        let diskImage: NSImage? = await Task.detached(priority: .utility) {
-            if FileManager.default.fileExists(atPath: primaryURL.path),
-               let img = ImageProcessing.nsImage(from: primaryURL, maxPixelSize: 1200) {
-                return img
-            }
-            if FileManager.default.fileExists(atPath: legacyURL.path),
-               let img = ImageProcessing.nsImage(from: legacyURL, maxPixelSize: 1200) {
-                return img
-            }
-            return nil
+        let candidates = Self.diskCacheURLs(for: key)
+        let diskImage = await Task.detached(priority: .utility) {
+            Self.firstImage(at: candidates, maxPixelSize: Self.displayPixelSize)
         }.value
 
         if let diskImage {
@@ -250,12 +263,7 @@ public final class ArtworkCache: ObservableObject {
 
         if fileResolved {
             if let image {
-                storeInMemory(image, key: key)
-                saveToDiskCacheAsync(image: image, key: key)
-                if !track.isPodcast && !track.isVideo && track.movieFlag == 0 && track.artworkID > 0 {
-                    storeArtworkID(image, for: track.artworkID)
-                }
-                return image
+                return await storeOriginal(image, for: track, key: key)
             }
 
             if isVideoTrack {
@@ -285,9 +293,6 @@ public final class ArtworkCache: ObservableObject {
 
         if let onlineResult {
             let processed = Self.fitMaxDimension(onlineResult.image, maxDimension: 1200)
-            storeInMemory(processed, key: key)
-            saveToDiskCacheAsync(image: processed, key: key)
-
             if isPodcast {
                 let showName = track.podcastShow
                 Task.detached(priority: .utility) {
@@ -301,76 +306,64 @@ public final class ArtworkCache: ObservableObject {
                 }
             }
 
-            if !track.isPodcast && !track.isVideo && track.movieFlag == 0 && track.artworkID > 0 {
-                storeArtworkID(processed, for: track.artworkID)
-            }
-            return processed
+            return await storeOriginal(processed, for: track, key: key)
         }
 
         noArtwork.insert(key)
         return nil
     }
 
-    public func artwork(forAlbum album: String, artist: String) -> NSImage? {
-        let key = "\(album)|\(artist)"
-        if let cached = images[key] {
-            touchLRU(key)
-            return cached
-        }
-        guard inflightTasks[key] == nil, !noArtwork.contains(key) else { return nil }
-        let primaryURL = Self.diskCacheURL(for: key)
-        let legacyURL = Self.legacyDiskCacheURL(for: key)
-
-        let task = Task<NSImage?, Never> { [weak self] in
-            let loaded: NSImage? = await Task.detached(priority: .utility) {
-                if FileManager.default.fileExists(atPath: primaryURL.path) {
-                    return ImageProcessing.nsImage(from: primaryURL, maxPixelSize: 600)
-                }
-                if FileManager.default.fileExists(atPath: legacyURL.path) {
-                    return ImageProcessing.nsImage(from: legacyURL, maxPixelSize: 600)
-                }
-                return nil
-            }.value
-
-            guard let self else { return nil }
-            if let loaded {
-                self.storeInMemory(loaded, key: key)
-            } else {
-                self.noArtwork.insert(key)
-            }
-            self.inflightTasks.removeValue(forKey: key)
-            return loaded
-        }
-        inflightTasks[key] = task
-        return nil
-    }
-
     public func saveImage(_ image: NSImage, for track: iPodTrack) {
         let key = cacheKey(for: track)
-        let processed = Self.fitMaxDimension(image, maxDimension: 1200)
-        storeInMemory(processed, key: key)
-        saveToDiskCacheAsync(image: processed, key: key)
-        if !track.isPodcast && !track.isVideo && track.movieFlag == 0 && track.artworkID > 0 {
-            storeArtworkID(processed, for: track.artworkID)
-        }
+        let original = Self.fitMaxDimension(image, maxDimension: CGFloat(Self.storagePixelSize))
+        saveToDiskCacheAsync(image: original, key: key)
+        keep(Self.fitMaxDimension(original, maxDimension: CGFloat(Self.displayPixelSize)), for: track, key: key)
         noArtwork.remove(key)
+        revision &+= 1
+    }
+
+    func keepInMemory(_ image: NSImage, for track: iPodTrack) {
+        keep(image, for: track, key: cacheKey(for: track))
+        revision &+= 1
+    }
+
+    private func storeOriginal(_ image: NSImage, for track: iPodTrack, key: String) async -> NSImage {
+        saveToDiskCacheAsync(image: image, key: key)
+        let display = await Task.detached(priority: .userInitiated) {
+            Self.fitMaxDimension(image, maxDimension: CGFloat(Self.displayPixelSize))
+        }.value
+        keep(display, for: track, key: key)
+        return display
+    }
+
+    private func keep(_ image: NSImage, for track: iPodTrack, key: String) {
+        storeInMemory(image, key: key)
+        if Self.sharesHardwareArtwork(track) {
+            storeArtworkID(image, for: track.artworkID)
+        }
+    }
+
+    private static func sharesHardwareArtwork(_ track: iPodTrack) -> Bool {
+        !track.isPodcast && !track.isVideo && track.movieFlag == 0 && track.artworkID > 0
     }
 
     public func removeImage(for track: iPodTrack) {
         let key = cacheKey(for: track)
         images.removeValue(forKey: key)
         lruOrder.removeAll { $0 == key }
-        if !track.isPodcast && !track.isVideo && track.movieFlag == 0 && track.artworkID > 0 {
+        resolvedKeys.remove(key)
+        if Self.sharesHardwareArtwork(track) {
             artworkIDImages.removeValue(forKey: track.artworkID)
             artworkIDOrder.removeAll { $0 == track.artworkID }
         }
-        let primary = Self.diskCacheURL(for: key)
-        let legacy = Self.legacyDiskCacheURL(for: key)
+        let storedFiles = Self.diskCacheURLs(for: key)
         Task.detached(priority: .utility) {
-            try? FileManager.default.removeItem(at: primary)
-            try? FileManager.default.removeItem(at: legacy)
+            for file in storedFiles {
+                try? FileManager.default.removeItem(at: file)
+            }
         }
         noArtwork.insert(key)
+        revision &+= 1
     }
 
     public func clearCache() {
@@ -381,9 +374,10 @@ public final class ArtworkCache: ObservableObject {
         lruOrder.removeAll()
         for task in inflightTasks.values { task.cancel() }
         inflightTasks.removeAll()
-        playlistInflight.removeAll()
         playlistNoArtwork.removeAll()
         noArtwork.removeAll()
+        resolvedKeys.removeAll()
+        revision &+= 1
         let cacheDir = Self.diskCacheDir
         Task.detached(priority: .utility) {
             try? FileManager.default.removeItem(at: cacheDir)
@@ -399,12 +393,16 @@ public final class ArtworkCache: ObservableObject {
             task.cancel()
             inflightTasks.removeValue(forKey: key)
         }
+        revision &+= 1
     }
 
     // MARK: - Memory & Disk Cache Helpers
 
     private func storeInMemory(_ image: NSImage, key: String) {
         images[key] = image
+        if !resolvedKeys.contains(key) {
+            resolvedKeys.insert(key)
+        }
         touchLRU(key)
         while lruOrder.count > maxInMemoryEntries, let evicted = lruOrder.first {
             lruOrder.removeFirst()
@@ -437,6 +435,19 @@ public final class ArtworkCache: ObservableObject {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }()
+
+    nonisolated private static func diskCacheURLs(for key: String) -> [URL] {
+        [diskCacheURL(for: key), legacyDiskCacheURL(for: key)]
+    }
+
+    nonisolated private static func firstImage(at urls: [URL], maxPixelSize: Int) -> NSImage? {
+        for url in urls where FileManager.default.fileExists(atPath: url.path) {
+            if let image = ImageProcessing.nsImage(from: url, maxPixelSize: maxPixelSize) {
+                return image
+            }
+        }
+        return nil
+    }
 
     nonisolated private static func diskCacheURL(for key: String) -> URL {
         let hash = ImageProcessing.sha256Hex(key)

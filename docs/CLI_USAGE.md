@@ -1,6 +1,6 @@
 # MonoPod Command Line Interface and Automation
 
-MonoPod installs command-line shortcuts into `~/.local/bin` during `make install` to facilitate scriptable iPod management, diagnostic workflows, and automated library synchronization.
+MonoPod installs command-line shortcuts into `~/.local/bin` during `make install` so the app can be started from the terminal.
 
 ---
 
@@ -25,28 +25,13 @@ export PATH="$HOME/.local/bin:$PATH"
 
 ### `monopod`
 
-Launches the primary graphical application or passes options:
+Launches the installed application from the terminal. It takes no options; synchronization, diagnostics and maintenance run from the app window.
 
 ```bash
-# Launch the macOS application
 monopod
-
-# Inspect device diagnostics
-monopod --status
-
-# Inspect hardware database
-monopod --hardware-list
 ```
 
-### `monopod-sync`
-
-Triggers immediate synchronization of all mounted iPod devices:
-
-```bash
-monopod-sync
-```
-
-This command runs the library synchronization pass, computes missing RGB565 artwork thumbnails in `ArtworkDB`, and regenerates the `Hash58` cryptographic signature.
+`MonoPod` is an equivalent shortcut to the same executable.
 
 ---
 
@@ -55,17 +40,20 @@ This command runs the library synchronization pass, computes missing RGB565 artw
 The included `Makefile` provides standardized targets for development, packaging, and clean deployment:
 
 ```bash
-# Compile debug build
+# Compile release build
 make build
 
-# Run all 103 unit and integration tests
+# Run all 166 unit and integration tests
 make test
+
+# Capture the demo video, GIF and screenshots (requires ffmpeg and uv)
+make tour
 
 # Generate Dark & Light twin app icons and .icns assets
 make icon
 
 # Compile release build, bundle into MonoPod.app, and sign with entitlements
-make bundle
+make app
 
 # Clean previous installations, install to /Applications, update LaunchServices
 make install

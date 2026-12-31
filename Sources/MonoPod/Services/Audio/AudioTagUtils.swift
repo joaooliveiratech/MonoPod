@@ -108,15 +108,7 @@ public enum AudioTagUtils {
         imageData.starts(with: [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
     }
 
-    static func isJPEG(_ imageData: Data) -> Bool {
-        imageData.starts(with: [0xFF, 0xD8, 0xFF])
-    }
-
     static func appendUInt32BE(_ value: UInt32, to data: inout Data) {
-        withUnsafeBytes(of: value.bigEndian) { data.append(contentsOf: $0) }
-    }
-
-    static func appendUInt16BE(_ value: UInt16, to data: inout Data) {
         withUnsafeBytes(of: value.bigEndian) { data.append(contentsOf: $0) }
     }
 

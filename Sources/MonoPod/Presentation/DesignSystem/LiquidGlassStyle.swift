@@ -2,11 +2,9 @@ import SwiftUI
 
 public struct LiquidGlassCardModifier: ViewModifier {
     var cornerRadius: CGFloat
-    var strokeOpacity: Double
 
-    public init(cornerRadius: CGFloat = MonoPodTheme.cardRadius, strokeOpacity: Double = 0.14) {
+    public init(cornerRadius: CGFloat = MonoPodTheme.cardRadius) {
         self.cornerRadius = cornerRadius
-        self.strokeOpacity = strokeOpacity
     }
 
     public func body(content: Content) -> some View {
@@ -19,6 +17,7 @@ public struct LiquidGlassButton: ButtonStyle {
     var isProminent: Bool
     var isDestructive: Bool
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.appearsActive) private var appearsActive
 
     public init(isProminent: Bool = false, isDestructive: Bool = false) {
         self.isProminent = isProminent
@@ -27,7 +26,7 @@ public struct LiquidGlassButton: ButtonStyle {
 
     private var labelColor: Color {
         guard isEnabled else { return Color.secondary.opacity(0.55) }
-        if isProminent { return .white }
+        if isProminent { return appearsActive ? .white : .primary }
         return isDestructive ? Color(nsColor: .systemRed) : .primary
     }
 
@@ -62,6 +61,7 @@ public struct MonoPodToolbarButtonStyle: ButtonStyle {
     var isProminent: Bool
     var isDestructive: Bool
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.appearsActive) private var appearsActive
 
     public init(isProminent: Bool = false, isDestructive: Bool = false) {
         self.isProminent = isProminent
@@ -81,15 +81,16 @@ public struct MonoPodToolbarButtonStyle: ButtonStyle {
 
     private var labelColor: Color {
         guard isEnabled else { return Color.secondary.opacity(0.55) }
-        if isProminent { return .white }
+        if isProminent { return appearsActive ? .white : .primary }
         return isDestructive ? Color(nsColor: .systemRed) : .primary
     }
 
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 12, weight: .medium))
+            .lineLimit(1)
             .padding(.horizontal, 11)
-            .padding(.vertical, 5)
+            .frame(minHeight: 28)
             .foregroundStyle(labelColor)
             .glassEffect(glassStyle, in: Capsule(style: .continuous))
             .opacity(isEnabled ? (configuration.isPressed ? 0.85 : 1.0) : 0.55)
@@ -99,8 +100,29 @@ public struct MonoPodToolbarButtonStyle: ButtonStyle {
     }
 }
 
+struct MonoPodToolbarMenuLabel: View {
+    let title: String
+    let systemImage: String
+    var isProminent = false
+    @Environment(\.appearsActive) private var appearsActive
+
+    var body: some View {
+        Label(title, systemImage: systemImage)
+            .font(.system(size: 12, weight: .medium))
+            .lineLimit(1)
+            .padding(.horizontal, 11)
+            .frame(height: 28)
+            .foregroundStyle(isProminent && appearsActive ? Color.white : Color.primary)
+            .glassEffect(
+                isProminent ? .regular.tint(MonoPodTheme.accentColor).interactive() : .regular.interactive(),
+                in: Capsule(style: .continuous)
+            )
+            .contentShape(Capsule(style: .continuous))
+    }
+}
+
 public extension View {
-    func liquidGlassCard(cornerRadius: CGFloat = MonoPodTheme.cardRadius, strokeOpacity: Double = 0.14) -> some View {
-        modifier(LiquidGlassCardModifier(cornerRadius: cornerRadius, strokeOpacity: strokeOpacity))
+    func liquidGlassCard(cornerRadius: CGFloat = MonoPodTheme.cardRadius) -> some View {
+        modifier(LiquidGlassCardModifier(cornerRadius: cornerRadius))
     }
 }

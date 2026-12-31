@@ -90,14 +90,6 @@ public struct PodcastEpisode: Identifiable, Sendable, Hashable {
         guard enclosureLength > 0 else { return "—" }
         return ByteCountFormatter.string(fromByteCount: enclosureLength, countStyle: .file)
     }
-
-    public var formattedDate: String {
-        guard let pubDate else { return "—" }
-        let formatter = DateFormatter()
-        formatter.dateStyle = .medium
-        formatter.timeStyle = .none
-        return formatter.string(from: pubDate)
-    }
 }
 
 public struct PodcastShowInfo: Identifiable, Sendable, Hashable {

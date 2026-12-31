@@ -150,7 +150,7 @@ public struct iPodDeviceIllustrationView: View {
                         .overlay(
                             Image(systemName: "play.fill")
                                 .font(.system(size: size == .large ? 8 : (size == .medium ? 6 : 4)))
-                                .foregroundColor(.white.opacity(0.95))
+                                .foregroundStyle(.white.opacity(0.95))
                         )
                 }
                 .padding(.top, size == .large ? 7 : (size == .medium ? 5 : 3))
@@ -179,12 +179,12 @@ public struct iPodDeviceIllustrationView: View {
                         VStack {
                             Text("MENU")
                                 .font(.system(size: size.fontSize, weight: .bold))
-                                .foregroundColor(Color(white: 0.35))
+                                .foregroundStyle(Color(white: 0.35))
                                 .padding(.top, 1.5)
                             Spacer()
                             Image(systemName: "playpause.fill")
                                 .font(.system(size: size.fontSize - 1.5))
-                                .foregroundColor(Color(white: 0.35))
+                                .foregroundStyle(Color(white: 0.35))
                                 .padding(.bottom, 1.5)
                         }
                         .frame(height: size.wheelRadius * 2)
@@ -192,12 +192,12 @@ public struct iPodDeviceIllustrationView: View {
                         HStack {
                             Image(systemName: "backward.fill")
                                 .font(.system(size: size.fontSize - 1.5))
-                                .foregroundColor(Color(white: 0.35))
+                                .foregroundStyle(Color(white: 0.35))
                                 .padding(.leading, 1.5)
                             Spacer()
                             Image(systemName: "forward.fill")
                                 .font(.system(size: size.fontSize - 1.5))
-                                .foregroundColor(Color(white: 0.35))
+                                .foregroundStyle(Color(white: 0.35))
                                 .padding(.trailing, 1.5)
                         }
                         .frame(width: size.wheelRadius * 2)

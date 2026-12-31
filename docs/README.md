@@ -38,4 +38,4 @@ Below is an index of all detailed guides and architectural specifications:
   Procedures for exporting and restoring `iTunesDB.bak` database backups, purging thumbnail caches, extracting media libraries back to your Mac (Reverse Sync), analyzing runtime logs, and the clean installation invariant.
 
 - **[CLI & Automation Guide](CLI_USAGE.md)**  
-  Guide to using command-line shortcuts (`monopod`, `monopod-sync`), automated terminal syncing, and Makefile deployment targets.
+  Guide to starting MonoPod from the terminal and using the Makefile targets.

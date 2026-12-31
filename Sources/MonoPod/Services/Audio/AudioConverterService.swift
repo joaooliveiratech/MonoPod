@@ -710,29 +710,4 @@ public enum AudioConverterService {
         onProgress?(1.0, track.title)
         return updatedTrack
     }
-
-    /// Replaces an existing track in the iPod's library with a converted version
-    public static func transcodeExistingTrack(
-        track: iPodTrack,
-        targetProfile: AudioProfile,
-        in device: inout iPodDevice,
-        onProgress: (@Sendable (Double, String) -> Void)? = nil
-    ) async throws -> iPodTrack {
-        let updatedTrack = try await transcodeTrackFile(
-            track: track,
-            targetProfile: targetProfile,
-            mountPath: device.mountPath,
-            onProgress: onProgress
-        )
-
-        guard var library = device.library,
-              let idx = library.tracks.firstIndex(where: { $0.id == track.id }) else {
-            return updatedTrack
-        }
-
-        library.tracks[idx] = updatedTrack
-        device.library = library
-
-        return updatedTrack
-    }
 }

@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 
 public struct AddPodcastFeedModalView: View {
-    @ObservedObject var appState: AppState
+    @Bindable var appState: AppState
 
     @State private var feedURLText = ""
     @State private var isLoadingFeed = false
@@ -34,9 +34,9 @@ public struct AddPodcastFeedModalView: View {
     public var body: some View {
         MonoPodSheet(
             title: loc.tr(.addPodcast),
-            subtitle: loc.bilingual(
+            subtitle: loc.english(
                 "Apple Podcasts, Anchor, Spotify for Podcasters or open RSS",
-                "Apple Podcasts, Anchor, Spotify for Podcasters ou RSS aberto"
+                portuguese: "Apple Podcasts, Anchor, Spotify for Podcasters ou RSS aberto"
             ),
             systemImage: "antenna.radiowaves.left.and.right",
             size: .extraLarge,
@@ -100,10 +100,10 @@ public struct AddPodcastFeedModalView: View {
             Button {
                 pasteFromClipboard()
             } label: {
-                Label(loc.bilingual("Paste", "Colar"), systemImage: "doc.on.clipboard")
+                Label(loc.english("Paste", portuguese: "Colar"), systemImage: "doc.on.clipboard")
             }
             .buttonStyle(LiquidGlassButton())
-            .help(loc.bilingual("Paste link from clipboard", "Colar link da área de transferência"))
+            .help(loc.english("Paste link from clipboard", portuguese: "Colar link da área de transferência"))
         }
     }
 
@@ -111,7 +111,7 @@ public struct AddPodcastFeedModalView: View {
         VStack(spacing: 12) {
             ProgressView()
                 .controlSize(.regular)
-            Text(loc.bilingual("Loading RSS feed and episodes…", "Carregando feed RSS e episódios…"))
+            Text(loc.english("Loading RSS feed and episodes…", portuguese: "Carregando feed RSS e episódios…"))
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
         }
@@ -122,12 +122,12 @@ public struct AddPodcastFeedModalView: View {
         VStack(alignment: .leading, spacing: MonoPodTheme.sheetSpacing) {
             ImportDropZone(
                 systemImage: "link.badge.plus",
-                title: loc.bilingual("Drop a podcast link here", "Arraste o link de um podcast aqui"),
-                message: loc.bilingual(
+                title: loc.english("Drop a podcast link here", portuguese: "Arraste o link de um podcast aqui"),
+                message: loc.english(
                     "Apple Podcasts links (podcasts.apple.com/…/id12345) or open RSS feeds (.xml, .rss, Anchor, Spotify for Podcasters, Libsyn)",
-                    "Links do Apple Podcasts (podcasts.apple.com/…/id12345) ou feeds RSS abertos (.xml, .rss, Anchor, Spotify for Podcasters, Libsyn)"
+                    portuguese: "Links do Apple Podcasts (podcasts.apple.com/…/id12345) ou feeds RSS abertos (.xml, .rss, Anchor, Spotify for Podcasters, Libsyn)"
                 ),
-                buttonTitle: loc.bilingual("Paste Link", "Colar Link"),
+                buttonTitle: loc.english("Paste Link", portuguese: "Colar Link"),
                 acceptedTypes: [.url],
                 onChoose: pasteFromClipboard,
                 onDrop: handleLinkDrop
@@ -143,7 +143,7 @@ public struct AddPodcastFeedModalView: View {
     }
 
     private var savedFeedsSection: some View {
-        MonoPodSection(loc.bilingual("Saved Feeds on iPod", "Feeds Salvos no iPod")) {
+        MonoPodSection(loc.english("Saved Feeds on iPod", portuguese: "Feeds Salvos no iPod")) {
             ScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(Array(appState.podcastSubscriptions.enumerated()), id: \.element.id) { index, subscription in
@@ -195,8 +195,8 @@ public struct AddPodcastFeedModalView: View {
             feedBanner(feed)
 
             SheetSearchField(
-                prompt: loc.bilingual("Search episodes", "Buscar episódios"),
-                clearLabel: loc.bilingual("Clear search", "Limpar busca"),
+                prompt: loc.english("Search episodes", portuguese: "Buscar episódios"),
+                clearLabel: loc.english("Clear search", portuguese: "Limpar busca"),
                 text: $episodeQuery
             )
 
@@ -204,7 +204,7 @@ public struct AddPodcastFeedModalView: View {
                 if episodes.isEmpty {
                     MonoPodEmptyState(
                         systemImage: "magnifyingglass",
-                        title: loc.bilingual("No Episodes Found", "Nenhum Episódio Encontrado")
+                        title: loc.english("No Episodes Found", portuguese: "Nenhum Episódio Encontrado")
                     )
                 } else {
                     ScrollView {
@@ -264,14 +264,14 @@ public struct AddPodcastFeedModalView: View {
 
             VStack(alignment: .trailing, spacing: 4) {
                 Text(episodeCount == 1
-                     ? loc.bilingual("1 episode", "1 episódio")
-                     : loc.bilingual("\(episodeCount) episodes", "\(episodeCount) episódios"))
+                     ? loc.english("1 episode", portuguese: "1 episódio")
+                     : loc.english("\(episodeCount) episodes", portuguese: "\(episodeCount) episódios"))
                     .font(.system(size: 12, weight: .medium))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
 
                 if downloadedCount > 0 {
-                    Label(loc.bilingual("\(downloadedCount) on iPod", "\(downloadedCount) no iPod"), systemImage: "checkmark.circle.fill")
+                    Label(loc.english("\(downloadedCount) on iPod", portuguese: "\(downloadedCount) no iPod"), systemImage: "checkmark.circle.fill")
                         .font(.system(size: 11))
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
@@ -300,7 +300,7 @@ public struct AddPodcastFeedModalView: View {
                         .lineLimit(1)
 
                     if episode.isVideo {
-                        FormatBadge(text: loc.bilingual("VIDEO", "VÍDEO"), tint: MonoPodTheme.accentColor)
+                        FormatBadge(text: loc.english("VIDEO", portuguese: "VÍDEO"), tint: MonoPodTheme.accentColor)
                     }
                 }
 
@@ -373,8 +373,8 @@ public struct AddPodcastFeedModalView: View {
         } label: {
             Label(
                 subscription == nil
-                    ? loc.bilingual("Save Feed to iPod", "Salvar Feed no iPod")
-                    : loc.bilingual("Remove Saved Feed", "Remover Feed Salvo"),
+                    ? loc.english("Save Feed to iPod", portuguese: "Salvar Feed no iPod")
+                    : loc.english("Remove Saved Feed", portuguese: "Remover Feed Salvo"),
                 systemImage: subscription == nil ? "bookmark" : "bookmark.slash"
             )
         }
@@ -393,7 +393,7 @@ public struct AddPodcastFeedModalView: View {
     private func handleLinkDrop(_ providers: [NSItemProvider]) {
         Task {
             guard let url = await ImportFileCollector.webURL(from: providers) else {
-                errorMessage = loc.bilingual("Only http and https links are supported.", "Apenas links http e https são suportados.")
+                errorMessage = loc.english("Only http and https links are supported.", portuguese: "Apenas links http e https são suportados.")
                 return
             }
             feedURLText = url.absoluteString
@@ -453,7 +453,7 @@ public struct AddPodcastFeedModalView: View {
 
     private func enqueueDownload(of episode: PodcastEpisode, from feed: PodcastFeed) {
         guard hasDevice, downloads[episode.id] == nil else { return }
-        downloads[episode.id] = EpisodeDownload(progress: 0, status: loc.bilingual("Waiting…", "Aguardando…"))
+        downloads[episode.id] = EpisodeDownload(progress: 0, status: loc.english("Waiting…", portuguese: "Aguardando…"))
 
         let previousDownload = downloadQueueTail
         downloadQueueTail = Task {
@@ -470,7 +470,7 @@ public struct AddPodcastFeedModalView: View {
 
         let isPortuguese = loc.language == .portuguese
         let episodeID = episode.id
-        downloads[episodeID] = EpisodeDownload(progress: 0.05, status: loc.bilingual("Connecting…", "Conectando…"))
+        downloads[episodeID] = EpisodeDownload(progress: 0.05, status: loc.english("Connecting…", portuguese: "Conectando…"))
 
         do {
             _ = try await PodcastDownloadService.shared.downloadAndImportEpisode(
@@ -488,17 +488,16 @@ public struct AddPodcastFeedModalView: View {
 
             downloads.removeValue(forKey: episodeID)
             appState.detector.selectedDevice = device
-            appState.invalidateTrackCache()
             refreshDownloadedEpisodes()
-            appState.alertMessage = loc.bilingual(
+            appState.alertMessage = loc.english(
                 "Episode \"\(episode.title)\" downloaded to iPod.",
-                "Episódio \"\(episode.title)\" baixado para o iPod."
+                portuguese: "Episódio \"\(episode.title)\" baixado para o iPod."
             )
         } catch {
             downloads.removeValue(forKey: episodeID)
-            errorMessage = loc.bilingual(
+            errorMessage = loc.english(
                 "Failed to download \"\(episode.title)\": \(error.localizedDescription)",
-                "Falha ao baixar \"\(episode.title)\": \(error.localizedDescription)"
+                portuguese: "Falha ao baixar \"\(episode.title)\": \(error.localizedDescription)"
             )
         }
     }

@@ -2,7 +2,7 @@ import SwiftUI
 
 public struct AudiobookEditModalView: View {
     public let track: iPodTrack
-    @ObservedObject var appState: AppState
+    @Bindable var appState: AppState
 
     @State private var title: String
     @State private var author: String

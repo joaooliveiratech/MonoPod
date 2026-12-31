@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 
 public struct FolderSyncModalView: View {
-    @ObservedObject var appState: AppState
+    @Bindable var appState: AppState
 
     @State private var selectedFolderURL: URL? = nil
     @State private var isScanning: Bool = false
@@ -38,7 +38,7 @@ public struct FolderSyncModalView: View {
                         Button(isPortuguese ? "Escolher Pasta…" : "Choose Folder…") {
                             chooseFolder()
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(MonoPodToolbarButtonStyle(isProminent: true))
                         .controlSize(.regular)
                         .disabled(isScanning)
                     }
@@ -48,7 +48,7 @@ public struct FolderSyncModalView: View {
                     HStack(spacing: 12) {
                         ProgressView().controlSize(.small)
                         Text(isPortuguese ? "Analisando arquivos e comparando com a biblioteca do iPod…" : "Scanning files and comparing with iPod library…")
-                            .font(.system(size: 12.5))
+                            .font(.system(size: 12))
                             .foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .center)

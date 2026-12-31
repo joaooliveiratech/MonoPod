@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Modal view for scanning, reviewing, and cleaning duplicate tracks on the iPod.
 public struct DuplicateCleanerModalView: View {
-    @ObservedObject var appState: AppState
+    @Bindable var appState: AppState
 
     @State private var filterMode: DuplicateFilterMode = .all
     @State private var searchText: String = ""
@@ -56,7 +56,7 @@ public struct DuplicateCleanerModalView: View {
 
             Text(appState.duplicateScanStatusText.isEmpty ? appState.loc.tr(.scanningDuplicates) : appState.duplicateScanStatusText)
                 .font(.system(size: 14, weight: .medium, design: .rounded))
-                .foregroundColor(.primary)
+                .foregroundStyle(.primary)
 
             if appState.duplicateScanProgress > 0 {
                 ProgressView(value: min(1.0, max(0.0, appState.duplicateScanProgress)))
@@ -66,14 +66,14 @@ public struct DuplicateCleanerModalView: View {
 
                 Text(min(1.0, max(0.0, appState.duplicateScanProgress)), format: .percent.precision(.fractionLength(0)))
                     .font(.system(size: 11, design: .monospaced))
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
             }
 
             Text(isPortuguese
                 ? "Comparando hashes criptográficos de arquivos e metadados de áudio..."
                 : "Comparing cryptographic file hashes and audio metadata...")
                 .font(.system(size: 11))
-                .foregroundColor(.secondary)
+                .foregroundStyle(.secondary)
 
             Spacer()
         }
@@ -93,17 +93,17 @@ public struct DuplicateCleanerModalView: View {
 
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: 40))
-                    .foregroundColor(.green)
+                    .foregroundStyle(.green)
             }
 
             VStack(spacing: 6) {
                 Text(appState.loc.tr(.noDuplicatesFoundTitle))
                     .font(.system(size: 18, weight: .bold, design: .rounded))
-                    .foregroundColor(.primary)
+                    .foregroundStyle(.primary)
 
                 Text(appState.loc.tr(.noDuplicatesFoundSubtitle))
                     .font(.system(size: 12))
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 400)
             }
@@ -190,28 +190,28 @@ public struct DuplicateCleanerModalView: View {
                 }
             }
             .buttonStyle(.plain)
-            .foregroundColor(.secondary)
+            .foregroundStyle(.secondary)
             .help(appState.loc.tr(.refresh))
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .background(Color.primary.opacity(0.04))
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: MonoPodTheme.groupRadius, style: .continuous))
     }
 
     private func metricItem(icon: String, color: Color, label: String, value: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: icon)
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundColor(color)
+                .foregroundStyle(color)
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(value)
                     .font(.system(size: 13, weight: .bold, design: .rounded))
-                    .foregroundColor(.primary)
+                    .foregroundStyle(.primary)
                 Text(label)
                     .font(.system(size: 10))
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
             }
         }
     }
@@ -223,7 +223,7 @@ public struct DuplicateCleanerModalView: View {
             // Search field
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass")
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
                     .font(.system(size: 12))
 
                 TextField(
@@ -238,7 +238,7 @@ public struct DuplicateCleanerModalView: View {
                         searchText = ""
                     } label: {
                         Image(systemName: "xmark.circle.fill")
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                             .font(.system(size: 11))
                     }
                     .buttonStyle(.plain)
@@ -247,7 +247,7 @@ public struct DuplicateCleanerModalView: View {
             .padding(.horizontal, 8)
             .padding(.vertical, 5)
             .background(Color.primary.opacity(0.05))
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: MonoPodTheme.controlRadius, style: .continuous))
             .frame(maxWidth: 240)
 
             Spacer()
@@ -268,16 +268,16 @@ public struct DuplicateCleanerModalView: View {
             }
             .buttonStyle(.plain)
             .font(.system(size: 11, weight: .medium))
-            .foregroundColor(MonoPodTheme.accentColor)
+            .foregroundStyle(MonoPodTheme.accentColor)
 
-            Text("•").foregroundColor(.secondary.opacity(0.5)).font(.system(size: 10))
+            Text("•").foregroundStyle(.secondary.opacity(0.5)).font(.system(size: 10))
 
             Button(appState.loc.tr(.deselectAll)) {
                 appState.selectAllDuplicates(select: false)
             }
             .buttonStyle(.plain)
             .font(.system(size: 11, weight: .medium))
-            .foregroundColor(.secondary)
+            .foregroundStyle(.secondary)
         }
     }
 
@@ -290,13 +290,13 @@ public struct DuplicateCleanerModalView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(group.title)
                         .font(.system(size: 13, weight: .bold, design: .rounded))
-                        .foregroundColor(.primary)
+                        .foregroundStyle(.primary)
                         .lineLimit(1)
 
                     if !group.artist.isEmpty && group.artist != "Unknown Artist" {
                         Text(group.artist)
                             .font(.system(size: 11))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
                 }
@@ -310,7 +310,7 @@ public struct DuplicateCleanerModalView: View {
                 if group.reclaimableBytes > 0 {
                     Text("+\(group.formattedReclaimableSpace)")
                         .font(.system(size: 11, weight: .semibold, design: .rounded))
-                        .foregroundColor(.green)
+                        .foregroundStyle(.green)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
                         .background(Color.green.opacity(0.12))
@@ -330,9 +330,9 @@ public struct DuplicateCleanerModalView: View {
         }
         .padding(12)
         .background(Color.primary.opacity(0.035))
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: MonoPodTheme.containerRadius, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: MonoPodTheme.containerRadius, style: .continuous)
                 .stroke(Color.primary.opacity(0.08), lineWidth: 1)
         )
     }
@@ -344,7 +344,7 @@ public struct DuplicateCleanerModalView: View {
             if item.isKeeper {
                 // Shield / Lock indicating preserved original
                 Image(systemName: "checkmark.shield.fill")
-                    .foregroundColor(.green)
+                    .foregroundStyle(.green)
                     .font(.system(size: 14))
                     .frame(width: 18)
             } else {
@@ -353,7 +353,7 @@ public struct DuplicateCleanerModalView: View {
                     appState.toggleDuplicateSelection(groupID: group.id, trackID: item.id)
                 } label: {
                     Image(systemName: item.isSelectedForRemoval ? "checkmark.circle.fill" : "circle")
-                        .foregroundColor(item.isSelectedForRemoval ? .red : .secondary)
+                        .foregroundStyle(item.isSelectedForRemoval ? .red : .secondary)
                         .font(.system(size: 14))
                 }
                 .buttonStyle(.plain)
@@ -364,13 +364,13 @@ public struct DuplicateCleanerModalView: View {
                 HStack(spacing: 6) {
                     Text(item.track.album.isEmpty ? (item.track.title) : item.track.album)
                         .font(.system(size: 12, weight: item.isKeeper ? .semibold : .regular))
-                        .foregroundColor(.primary)
+                        .foregroundStyle(.primary)
                         .lineLimit(1)
 
                     if item.isKeeper {
                         Text(appState.loc.tr(.keeperBadge))
                             .font(.system(size: 9, weight: .bold, design: .rounded))
-                            .foregroundColor(.green)
+                            .foregroundStyle(.green)
                             .padding(.horizontal, 5)
                             .padding(.vertical, 1)
                             .background(Color.green.opacity(0.14))
@@ -378,7 +378,7 @@ public struct DuplicateCleanerModalView: View {
                     } else if item.isSelectedForRemoval {
                         Text(appState.loc.tr(.duplicateBadge))
                             .font(.system(size: 9, weight: .medium, design: .rounded))
-                            .foregroundColor(.red)
+                            .foregroundStyle(.red)
                             .padding(.horizontal, 5)
                             .padding(.vertical, 1)
                             .background(Color.red.opacity(0.12))
@@ -390,25 +390,25 @@ public struct DuplicateCleanerModalView: View {
                 HStack(spacing: 6) {
                     Text(item.qualityBadge)
                         .font(.system(size: 10, design: .monospaced))
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
 
-                    Text("•").foregroundColor(.secondary.opacity(0.4)).font(.system(size: 9))
+                    Text("•").foregroundStyle(.secondary.opacity(0.4)).font(.system(size: 9))
 
                     Text(item.track.formattedDuration)
                         .font(.system(size: 10, design: .monospaced))
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
 
-                    Text("•").foregroundColor(.secondary.opacity(0.4)).font(.system(size: 9))
+                    Text("•").foregroundStyle(.secondary.opacity(0.4)).font(.system(size: 9))
 
                     Text(item.formattedSize)
                         .font(.system(size: 10, design: .rounded))
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
 
                     if !item.track.ipodPath.isEmpty {
-                        Text("•").foregroundColor(.secondary.opacity(0.4)).font(.system(size: 9))
+                        Text("•").foregroundStyle(.secondary.opacity(0.4)).font(.system(size: 9))
                         Text(item.track.ipodPath)
                             .font(.system(size: 9, design: .monospaced))
-                            .foregroundColor(.secondary.opacity(0.7))
+                            .foregroundStyle(.secondary.opacity(0.7))
                             .lineLimit(1)
                             .truncationMode(.middle)
                     }
@@ -431,17 +431,17 @@ public struct DuplicateCleanerModalView: View {
                     .padding(.horizontal, 6)
                     .padding(.vertical, 3)
                     .background(Color.primary.opacity(0.06))
-                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: MonoPodTheme.badgeRadius, style: .continuous))
                 }
                 .buttonStyle(.plain)
-                .foregroundColor(.secondary)
+                .foregroundStyle(.secondary)
                 .help(appState.loc.tr(.swapKeeperTooltip))
             }
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
         .background(item.isKeeper ? Color.green.opacity(0.06) : Color.clear)
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: MonoPodTheme.controlRadius, style: .continuous))
     }
 
     private func reasonBadge(reason: DuplicateMatchReason) -> some View {
@@ -451,7 +451,7 @@ public struct DuplicateCleanerModalView: View {
             Text(reason.label(loc: appState.loc))
                 .font(.system(size: 10, weight: .medium, design: .rounded))
         }
-        .foregroundColor(reason.isIdenticalFile ? .teal : .blue)
+        .foregroundStyle(reason.isIdenticalFile ? .teal : .blue)
         .padding(.horizontal, 6)
         .padding(.vertical, 2)
         .background((reason.isIdenticalFile ? Color.teal : Color.blue).opacity(0.12))
@@ -471,19 +471,19 @@ public struct DuplicateCleanerModalView: View {
 
                 Image(systemName: "sparkles")
                     .font(.system(size: 40))
-                    .foregroundColor(.green)
+                    .foregroundStyle(.green)
             }
 
             VStack(spacing: 8) {
                 Text(isPortuguese ? "Limpeza Concluída com Sucesso!" : "Cleanup Completed Successfully!")
                     .font(.system(size: 20, weight: .bold, design: .rounded))
-                    .foregroundColor(.primary)
+                    .foregroundStyle(.primary)
 
                 Text(isPortuguese
                     ? "\(result.removedTrackCount) faixas duplicadas foram excluídas e \(result.formattedFreedBytes) foram liberados no iPod."
                     : "\(result.removedTrackCount) duplicate tracks were removed and \(result.formattedFreedBytes) freed on the iPod.")
                     .font(.system(size: 13))
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 440)
             }

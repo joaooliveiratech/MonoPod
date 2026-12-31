@@ -1,22 +1,58 @@
 <p align="center">
-  <img src="img/logo.png" alt="MonoPod Logo" width="160" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="img/logo-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="img/logo-light.png" />
+    <img src="img/logo.png" alt="MonoPod Logo" width="160" />
+  </picture>
 </p>
 
 <h1 align="center">MonoPod</h1>
 
 <p align="center">
   <strong>Native Apple iPod Manager for macOS</strong><br />
-  Standalone library management, hardware-matched audio & video transcoding, artwork synthesis, podcasts, audiobooks, and reverse synchronization. Built exclusively for Apple Silicon (ARM64).
+  Standalone library management, hardware-matched audio &amp; video transcoding, artwork synthesis, podcasts, audiobooks, and reverse synchronization. Built exclusively for Apple Silicon (ARM64).
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/platform-macOS%2026.0%2B-blue?style=flat-square&logo=apple" alt="macOS 26+" />
+  <img src="https://img.shields.io/badge/version-v0.0.1-brightgreen?style=flat-square" alt="Version v0.0.1" />
+  <img src="https://img.shields.io/badge/platform-macOS%2027.0%2B-blue?style=flat-square&logo=apple" alt="macOS 27.0+" />
   <img src="https://img.shields.io/badge/architecture-Apple%20Silicon%20(ARM64)-orange?style=flat-square" alt="Apple Silicon ARM64" />
-  <img src="https://img.shields.io/badge/swift-6.2-F05138?style=flat-square&logo=swift" alt="Swift 6.2" />
-  <img src="https://img.shields.io/badge/tests-138%20passed%20%2F%2023%20suites-brightgreen?style=flat-square" alt="Tests" />
+  <img src="https://img.shields.io/badge/swift-6.4-F05138?style=flat-square&logo=swift" alt="Swift 6.4" />
+  <img src="https://img.shields.io/badge/tests-166%20passed%20%2F%2026%20suites-brightgreen?style=flat-square" alt="Tests" />
   <img src="https://img.shields.io/badge/telemetry-zero-success?style=flat-square" alt="Zero Telemetry" />
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square" alt="License" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square" alt="MIT License" /></a>
 </p>
+
+<p align="center">
+  <img src="img/demo.gif" alt="Tour of MonoPod: songs, albums, artists, playlists, smart playlists, podcasts, audiobooks, videos, disk health and maintenance" width="760" />
+</p>
+
+<p align="center">
+  <a href="img/demo.mp4">Watch in full quality (MP4)</a>
+</p>
+
+---
+
+## A look inside
+
+| | |
+|:---:|:---:|
+| <img src="img/songs.png" alt="Songs table with format, bitrate, lyrics and duration"><br>**Songs**: sortable table with format, bitrate, lyrics and duration, plus a built-in preview player | <img src="img/albums.png" alt="Album grid with covers"><br>**Albums**: cover grid or list, with one-click search for missing artwork |
+| <img src="img/artists.png" alt="Artist list next to a discography"><br>**Artists**: two-pane explorer with the full discography and every song | <img src="img/playlists.png" alt="Music playlists with covers"><br>**Playlists**: music, video and smart playlists in the same layout |
+| <img src="img/smart-playlist.png" alt="Smart playlist editor with templates and rules"><br>**Smart playlists**: templates and custom rules written in the native iPod format | <img src="img/podcasts.png" alt="Podcast shows with unplayed badges"><br>**Podcasts**: RSS and Apple Podcasts shows with unplayed badges |
+| <img src="img/audiobooks.png" alt="Audiobook grid with listening progress"><br>**Audiobooks**: listening progress shared with the iPod bookmarks | <img src="img/videos.png" alt="Movies, TV shows and music videos"><br>**Videos**: movies, TV shows and music videos, converted for each iPod model |
+
+<p align="center">
+  <img src="img/disk-health.png" alt="Disk health inspector with S.M.A.R.T. attributes and surface scan" width="680" /><br />
+  <strong>Disk health</strong>: S.M.A.R.T. attributes and a read-only surface scan
+</p>
+
+<p align="center">
+  <img src="img/settings.png" alt="Maintenance settings with backup, duplicates, Sound Check and orphaned files" width="680" /><br />
+  <strong>Settings</strong>: backup and restore, duplicate cleaner, Sound Check and orphaned file recovery
+</p>
+
+The video and screenshots are captured directly from the real SwiftUI interface with a fictional library. Regenerate them anytime with `make tour` (requires `ffmpeg` and `uv`).
 
 ---
 
@@ -25,10 +61,6 @@
 Modern versions of macOS provide limited, inflexible synchronization for legacy Apple iPod hardware. **MonoPod** is an independent, native desktop application engineered specifically to manage classic iPod devices without relying on iTunes or the macOS Music app.
 
 MonoPod directly interfaces with the iPod filesystem over USB Mass Storage, parsing and serializing proprietary binary formats (`iTunesDB`, `ArtworkDB`, `Play Counts`), computing cryptographic signatures (`Hash58`), synthesizing hardware-specific raw little-endian RGB565 bitmap thumbnails (`.ithmb`), and transcoding media files using Apple Silicon hardware acceleration.
-
-<p align="center">
-  <img src="img/demo1.png" alt="MonoPod Main Library & Songs View" width="100%" />
-</p>
 
 ---
 
@@ -47,10 +79,6 @@ MonoPod directly interfaces with the iPod filesystem over USB Mass Storage, pars
 ### 2. Artist Discography & Album Browsing
 - **Two-Pane Artist Explorer**: Dedicated master-detail navigation with an alphabetical artist list on the left and full discography breakdowns on the right.
 - **Album Grid & Statistics**: Displays total album counts, track tallies, cumulative listening duration, and chronological album release cards.
-
-<p align="center">
-  <img src="img/demo2.png" alt="MonoPod Artist Discography View" width="100%" />
-</p>
 
 ---
 
@@ -169,7 +197,7 @@ MonoPod directly interfaces with the iPod filesystem over USB Mass Storage, pars
 
 ---
 
-### 13. Safety, Backup, Recovery & Maintenance
+### 14. Safety, Backup, Recovery & Maintenance
 - **Immutable Database Backups**: Export `iTunesDB.bak` copies to your Mac with a single click.
 - **On-Device Instant Recovery**: Revert to the authentic `/iPod_Control/iTunes/iTunesDB.bak` on device if an interrupted sync occurs.
 - **Cache Management**: Instant clearing of scaled thumbnail caches (`~/Library/Caches/com.antigravity.monopod`).
@@ -178,12 +206,12 @@ MonoPod directly interfaces with the iPod filesystem over USB Mass Storage, pars
 
 ---
 
-### 14. Modern Concurrency & System Hygiene
+### 15. Modern Concurrency & System Hygiene
 - **Swift 6 Strict Concurrency**: Fully asynchronous background processing (`async/await`, `actor`, `@MainActor`).
 - **Zero UI Freezes**: Audio/video decoding, disk I/O, RSS parsing, and cryptographic hashing are strictly prohibited on the main thread.
 - **macOS App Nap Prevention**: Uses `ProcessInfo.beginActivity` to prevent system sleep and transfer interruptions during active syncs.
 - **Twin Geometry App Icons**: Geometric twin icons for Dark Mode (Midnight Obsidian) and Light Mode (Platinum Silver) with a live Dock switcher in Settings.
-- **Zero Telemetry**: 100% offline and local. Zero tracking, zero analytics, and zero credentials stored in plain text.
+- **Zero Telemetry**: Zero tracking, zero analytics, and zero credentials stored in plain text. The network is used only to find artwork, lyrics and metadata, and to fetch podcasts.
 
 ---
 
@@ -206,7 +234,7 @@ MonoPod integrates seamlessly with the macOS Menu Bar:
 | **View** | View as List | `⌘1` | Switch to table list view |
 | | View as Grid | `⌘2` | Switch to album cards grid view |
 | | Search | `⌘F` | Focus the library search bar |
-| | Go to Section | `⌥⌘1` – `⌥⌘7` | Jump directly to Songs, Artists, Albums, etc. |
+| | Go to Section | `⌥⌘1` – `⌥⌘6` | Jump directly to Songs, Artists, Albums, etc. |
 | | Refresh | `⌘R` | Reload device library from disk |
 | **Controls** | Play / Pause Preview | `Space` | Play or pause audio preview |
 | | Next Track | `⌘]` | Advance audio preview queue |
@@ -223,9 +251,9 @@ MonoPod integrates seamlessly with the macOS Menu Bar:
 ### Build from Source
 
 #### System Requirements
-- **Operating System**: macOS 26.0+ or newer (macOS 27.0+ recommended).
+- **Operating System**: macOS 27.0 or newer.
 - **Processor**: Apple Silicon exclusively (M1 / M2 / M3 / M4 / M5 or newer, ARM64 architecture).
-- **Build Tools**: Xcode 16+ or Command Line Tools (`xcode-select --install`).
+- **Build Tools**: Xcode with the Swift 6.4 toolchain.
 - **Optional**: `ffmpeg` (for subtitle burning and specialized video containers).
 
 #### Building and Installing
@@ -245,7 +273,7 @@ make install
 4. Cleans any previous or duplicate installations in `/Applications/` and `~/Applications/`.
 5. Cleans stale application caches (`~/Library/Caches/com.antigravity.monopod`).
 6. Installs exclusively to `/Applications/MonoPod.app` and removes intermediate bundles from the repository.
-7. Registers CLI shortcuts (`monopod`, `monopod-sync`) in `~/.local/bin`.
+7. Registers CLI shortcuts (`MonoPod`, `monopod`) in `~/.local/bin`.
 8. Re-registers the bundle in LaunchServices (`lsregister -f`) and flushes system icon caches.
 
 ---
@@ -262,7 +290,7 @@ Explore the complete technical specifications and user guides in the [`docs/`](d
 - 🎬 **[Video & Audio Conversion Pipeline](docs/VIDEO_AND_CONVERSION.md)**: VideoToolbox hardware transcode, 4:3 modes, subtitles, and ALAC/AAC conversion.
 - 🛡️ **[Backup, Recovery, Maintenance & Reverse Sync](docs/BACKUP_AND_MAINTENANCE.md)**: `iTunesDB.bak` workflows, reverse sync extraction, and troubleshooting.
 - 📟 **[iPod Hardware Compatibility Matrix](docs/HARDWARE_PROFILES.md)**: Detailed specifications, DAC chipsets, and capabilities for every iPod generation.
-- 💻 **[CLI & Automation Guide](docs/CLI_USAGE.md)**: Using `monopod` and `monopod-sync` from the terminal and Makefile targets.
+- 💻 **[CLI & Automation Guide](docs/CLI_USAGE.md)**: Using `monopod` from the terminal and Makefile targets.
 
 ---
 
@@ -270,21 +298,29 @@ Explore the complete technical specifications and user guides in the [`docs/`](d
 
 ```
 MonoPod/
-├── Package.swift                  # Swift Package Manager manifest (Swift 6)
-├── Makefile                       # Build, test, bundle, icon, and clean install targets
+├── Package.swift                  # Swift Package Manager manifest (Swift 6.4, macOS 27+)
+├── Makefile                       # Build, test, tour, icon, and clean install targets
 ├── Resources/                     # AppIcon (Dark/Light .icns & .iconset), Info.plist, Entitlements
 ├── Sources/
 │   └── MonoPod/
-│       ├── App/                   # MonoPodApp, AppDelegate, AppState coordinator
-│       ├── Domain/                # Data models, iPod hardware catalog, navigation, reverse sync
-│       ├── Infrastructure/        # Localization (EN/PT), logging, filesystem utilities
-│       ├── Presentation/          # SwiftUI views, components, modals, audio preview bar, LiquidGlass
+│       ├── App/                   # MonoPodApp, AppDelegate, AppState coordinator, Tour capture (debug only)
+│       ├── Domain/                # Data models, iPod hardware catalog, navigation, app version
+│       ├── Infrastructure/        # Localization (EN/PT), logging, networking, media and caching utilities
+│       ├── Presentation/
+│       │   ├── DesignSystem/      # Theme tokens, Liquid Glass controls, shared library components
+│       │   ├── Components/        # Track and video rows, grids, menus, player bar
+│       │   └── Views/             # Shell, Library, Modals, Settings
 │       └── Services/
-│           ├── Audio/             # ArtworkDB, ArtworkSearch, ArtworkWriter, Lyrics, Podcast, ReverseSync
-│           ├── Device/            # iPod detector, SysInfo parser
-│           ├── iTunesDB/          # iTunesDB parser, writer, chunks, Hash58 crypto, PlayCounts parser
-│           └── Video/             # VideoConverter, VideoMetadata, Chapter services
-├── Tests/                         # 138 unit and integration tests across 23 test suites
+│           ├── Artwork/           # ArtworkDB, cover search, bounded cover cache
+│           ├── Audio/             # Conversion, tags, lyrics, loudness, preview player
+│           ├── Device/            # iPod detector, SysInfo parser, disk health
+│           ├── iTunesDB/          # Parser, writer, chunks, Hash58 crypto, Play Counts
+│           ├── Library/           # Import, duplicates, reverse sync, maintenance
+│           ├── Playlist/          # Playlist services
+│           ├── Podcasts/          # Feeds, directory lookup, downloads
+│           └── Video/             # Conversion, metadata, chapters, subtitles
+├── scripts/                       # Icon generation, demo tour, publishing
+├── Tests/                         # 166 unit and integration tests across 26 test suites
 ├── img/                           # Screenshots, application icons, and logo assets
 └── docs/                          # Comprehensive technical documentation and user guides
 ```
@@ -299,7 +335,7 @@ Run the automated test suite:
 make test
 ```
 
-All 138 unit and integration tests across 23 test suites run via `swift test --arch arm64`, verifying:
+All 166 unit and integration tests across 26 test suites run via `swift test --arch arm64`, verifying:
 - `iTunesDB` chunk serialization and byte-exact roundtrip parsing.
 - Cryptographic `Hash58` signatures against FireWire GUIDs.
 - RGB565 little-endian color conversions and `.ithmb` multi-format synthesis.

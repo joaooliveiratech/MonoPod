@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 public struct AddVideoModalView: View {
-    @ObservedObject var appState: AppState
+    @Bindable var appState: AppState
 
     @State private var selectedURLs: [URL] = []
     @State private var videoKind: VideoKind = .movie
@@ -107,7 +107,7 @@ public struct AddVideoModalView: View {
                     HStack(spacing: 6) {
                         Image(systemName: "arrow.down.circle.fill")
                         Text(selectedURLs.isEmpty
-                            ? (appState.loc.language == .portuguese ? "Importar Vídeos" : "Import Videos")
+                            ? (appState.loc.english("Import Videos", portuguese: "Importar Vídeos"))
                             : (appState.loc.language == .portuguese
                                 ? "Importar \(selectedURLs.count) Vídeo\(selectedURLs.count > 1 ? "s" : "")"
                                 : "Import \(selectedURLs.count) Video\(selectedURLs.count > 1 ? "s" : "")"))
@@ -125,32 +125,28 @@ public struct AddVideoModalView: View {
     @ViewBuilder
     private var fileSelectionBox: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: MonoPodTheme.containerRadius, style: .continuous)
                 .strokeBorder(isTargetedForDrop ? MonoPodTheme.accentColor : Color.primary.opacity(0.16), style: StrokeStyle(lineWidth: isTargetedForDrop ? 2.5 : 1.5, dash: [6, 6]))
                 .background(isTargetedForDrop ? MonoPodTheme.accentColor.opacity(0.06) : Color.primary.opacity(0.02))
 
             VStack(spacing: 12) {
                 Image(systemName: selectedURLs.isEmpty ? "film.stack" : "film.fill")
                     .font(.system(size: 36))
-                    .foregroundColor(MonoPodTheme.accentColor)
+                    .foregroundStyle(MonoPodTheme.accentColor)
 
                 if selectedURLs.isEmpty {
                     VStack(spacing: 4) {
-                        Text(appState.loc.language == .portuguese
-                            ? "Arraste vídeos ou pastas aqui"
-                            : "Drag videos or folders here")
+                        Text(appState.loc.english("Drag videos or folders here", portuguese: "Arraste vídeos ou pastas aqui"))
                             .font(.system(size: 13, weight: .semibold))
 
-                        Text(appState.loc.language == .portuguese
-                            ? "Suporta MP4, M4V, MOV, MKV, AVI, etc. Vídeos incompatíveis são convertidos automaticamente."
-                            : "Supports MP4, M4V, MOV, MKV, AVI, etc. Incompatible videos are auto-converted.")
+                        Text(appState.loc.english("Supports MP4, M4V, MOV, MKV, AVI, etc. Incompatible videos are auto-converted.", portuguese: "Suporta MP4, M4V, MOV, MKV, AVI, etc. Vídeos incompatíveis são convertidos automaticamente."))
                             .font(.system(size: 11))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 24)
                     }
 
-                    Button(appState.loc.language == .portuguese ? "Selecionar Vídeos..." : "Select Videos...") {
+                    Button(appState.loc.english("Select Videos...", portuguese: "Selecionar Vídeos...")) {
                         pickVideos()
                     }
                     .buttonStyle(LiquidGlassButton(isProminent: false))
@@ -158,27 +154,27 @@ public struct AddVideoModalView: View {
                     VStack(spacing: 4) {
                         Text(selectedURLs.count == 1
                             ? selectedURLs[0].lastPathComponent
-                            : "\(selectedURLs.count) \(appState.loc.language == .portuguese ? "vídeos na fila de importação" : "videos in import queue")")
+                            : "\(selectedURLs.count) \(appState.loc.english("videos in import queue", portuguese: "vídeos na fila de importação"))")
                             .font(.system(size: 13, weight: .semibold))
                             .lineLimit(1)
 
                         HStack(spacing: 12) {
-                            Button(appState.loc.language == .portuguese ? "Adicionar Mais..." : "Add More...") {
+                            Button(appState.loc.english("Add More...", portuguese: "Adicionar Mais...")) {
                                 pickVideos(append: true)
                             }
                             .buttonStyle(.plain)
                             .font(.system(size: 11))
-                            .foregroundColor(MonoPodTheme.accentColor)
+                            .foregroundStyle(MonoPodTheme.accentColor)
 
-                            Text("•").foregroundColor(.secondary)
+                            Text("•").foregroundStyle(.secondary)
 
-                            Button(appState.loc.language == .portuguese ? "Limpar Seleção" : "Clear All") {
+                            Button(appState.loc.english("Clear All", portuguese: "Limpar Seleção")) {
                                 selectedURLs.removeAll()
                                 subtitleURLs.removeAll()
                             }
                             .buttonStyle(.plain)
                             .font(.system(size: 11))
-                            .foregroundColor(.red.opacity(0.8))
+                            .foregroundStyle(.red.opacity(0.8))
                         }
                     }
                 }
@@ -197,9 +193,9 @@ public struct AddVideoModalView: View {
     @ViewBuilder
     private var kindPicker: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(appState.loc.language == .portuguese ? "Tipo de Conteúdo" : "Content Type")
+            Text(appState.loc.english("Content Type", portuguese: "Tipo de Conteúdo"))
                 .font(.system(size: 12, weight: .medium))
-                .foregroundColor(.secondary)
+                .foregroundStyle(.secondary)
 
             Picker("", selection: $videoKind) {
                 Text(appState.loc.tr(.movies)).tag(VideoKind.movie)
@@ -220,8 +216,8 @@ public struct AddVideoModalView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(appState.loc.tr(.showTitle))
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(.secondary)
-                    TextField(appState.loc.language == .portuguese ? "Ex: The Office, Breaking Bad" : "e.g. The Office, Breaking Bad", text: $tvShowName)
+                        .foregroundStyle(.secondary)
+                    TextField(appState.loc.english("e.g. The Office, Breaking Bad", portuguese: "Ex: The Office, Breaking Bad"), text: $tvShowName)
                         .textFieldStyle(.roundedBorder)
                 }
 
@@ -234,7 +230,7 @@ public struct AddVideoModalView: View {
                         } else {
                             Image(systemName: "magnifyingglass")
                         }
-                        Text(appState.loc.language == .portuguese ? "Buscar Pôster/Dados" : "Search Poster")
+                        Text(appState.loc.english("Search Poster", portuguese: "Buscar Pôster/Dados"))
                     }
                 }
                 .buttonStyle(LiquidGlassButton(isProminent: false))
@@ -245,21 +241,21 @@ public struct AddVideoModalView: View {
             if let notice = tvMazeNotice {
                 Text(notice)
                     .font(.system(size: 11))
-                    .foregroundColor(notice.starts(with: "✓") ? .green : .secondary)
+                    .foregroundStyle(notice.starts(with: "✓") ? .green : .secondary)
             }
 
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(appState.loc.tr(.seasonNumber))
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                     Stepper("\(seasonNumber)", value: $seasonNumber, in: 1...99)
                 }
 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(appState.loc.language == .portuguese ? "Episódio Inicial" : "Start Episode")
+                    Text(appState.loc.english("Start Episode", portuguese: "Episódio Inicial"))
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                     Stepper("\(startEpisodeNumber)", value: $startEpisodeNumber, in: 1...999)
                 }
             }
@@ -268,15 +264,15 @@ public struct AddVideoModalView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(appState.loc.tr(.episodeTitle))
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(.secondary)
-                    TextField(appState.loc.language == .portuguese ? "Ex: Piloto" : "e.g. Pilot", text: $episodeTitle)
+                        .foregroundStyle(.secondary)
+                    TextField(appState.loc.english("e.g. Pilot", portuguese: "Ex: Piloto"), text: $episodeTitle)
                         .textFieldStyle(.roundedBorder)
                 }
             }
         }
         .padding(14)
         .background(Color.primary.opacity(0.03))
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: MonoPodTheme.groupRadius, style: .continuous))
     }
 
     // MARK: - Standard Video Fields
@@ -288,23 +284,23 @@ public struct AddVideoModalView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(appState.loc.tr(.colTitle))
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(.secondary)
-                    TextField(appState.loc.language == .portuguese ? "Título" : "Title", text: $singleTitle)
+                        .foregroundStyle(.secondary)
+                    TextField(appState.loc.english("Title", portuguese: "Título"), text: $singleTitle)
                         .textFieldStyle(.roundedBorder)
                 }
             }
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(appState.loc.language == .portuguese ? "Descrição (Opcional)" : "Description (Optional)")
+                Text(appState.loc.english("Description (Optional)", portuguese: "Descrição (Opcional)"))
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(.secondary)
-                TextField(appState.loc.language == .portuguese ? "Sinopse ou informações adicionais" : "Synopsis or additional information", text: $singleDescription)
+                    .foregroundStyle(.secondary)
+                TextField(appState.loc.english("Synopsis or additional information", portuguese: "Sinopse ou informações adicionais"), text: $singleDescription)
                     .textFieldStyle(.roundedBorder)
             }
         }
         .padding(14)
         .background(Color.primary.opacity(0.03))
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: MonoPodTheme.groupRadius, style: .continuous))
     }
 
     // MARK: - Conversion & Playback Options Section
@@ -312,18 +308,18 @@ public struct AddVideoModalView: View {
     @ViewBuilder
     private var conversionOptionsSection: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(appState.loc.language == .portuguese ? "Opções de Vídeo e iPod" : "Video & iPod Options")
+            Text(appState.loc.english("Video & iPod Options", portuguese: "Opções de Vídeo e iPod"))
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(.secondary)
+                .foregroundStyle(.secondary)
 
             // Preset Mode
             VStack(alignment: .leading, spacing: 6) {
-                Text(appState.loc.language == .portuguese ? "Resolução & Perfil de Hardware" : "Resolution & Profile")
+                Text(appState.loc.english("Resolution & Profile", portuguese: "Resolução & Perfil de Hardware"))
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
 
                 Picker("", selection: $presetMode) {
-                    Text(appState.loc.language == .portuguese ? "Automático (iPod conectado)" : "Auto (Connected iPod)").tag(VideoPresetMode.auto)
+                    Text(appState.loc.english("Auto (Connected iPod)", portuguese: "Automático (iPod conectado)")).tag(VideoPresetMode.auto)
                     Text("Classic / 5G (640x480)").tag(VideoPresetMode.classic640x480)
                     Text("Nano 3G/4G/5G (320x240)").tag(VideoPresetMode.nano320x240)
                 }
@@ -333,13 +329,13 @@ public struct AddVideoModalView: View {
 
             // Aspect Ratio Mode
             VStack(alignment: .leading, spacing: 6) {
-                Text(appState.loc.language == .portuguese ? "Proporção de Tela (Aspect Ratio)" : "Aspect Ratio")
+                Text(appState.loc.english("Aspect Ratio", portuguese: "Proporção de Tela (Aspect Ratio)"))
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
 
                 Picker("", selection: $aspectRatioMode) {
-                    Text(appState.loc.language == .portuguese ? "Letterbox (16:9 c/ barras)" : "Letterbox (16:9 padded)").tag(VideoAspectRatioMode.letterbox)
-                    Text(appState.loc.language == .portuguese ? "Pan & Scan (4:3 tela cheia)" : "Pan & Scan (4:3 full screen)").tag(VideoAspectRatioMode.panAndScan)
+                    Text(appState.loc.english("Letterbox (16:9 padded)", portuguese: "Letterbox (16:9 c/ barras)")).tag(VideoAspectRatioMode.letterbox)
+                    Text(appState.loc.english("Pan & Scan (4:3 full screen)", portuguese: "Pan & Scan (4:3 tela cheia)")).tag(VideoAspectRatioMode.panAndScan)
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
@@ -348,31 +344,31 @@ public struct AddVideoModalView: View {
             // Flags & Features Toggles
             HStack(spacing: 20) {
                 Toggle(isOn: $rememberPlaybackPosition) {
-                    Text(appState.loc.language == .portuguese ? "Lembrar Posição (Resume)" : "Remember Position")
+                    Text(appState.loc.english("Remember Position", portuguese: "Lembrar Posição (Resume)"))
                         .font(.system(size: 11))
                 }
                 .toggleStyle(.checkbox)
-                .help(appState.loc.language == .portuguese ? "Retoma de onde parou no iPod" : "Resumes where stopped")
+                .help(appState.loc.english("Resumes where stopped", portuguese: "Retoma de onde parou no iPod"))
 
                 Toggle(isOn: $skipWhenShuffling) {
-                    Text(appState.loc.language == .portuguese ? "Pular no Shuffle" : "Skip in Shuffle")
+                    Text(appState.loc.english("Skip in Shuffle", portuguese: "Pular no Shuffle"))
                         .font(.system(size: 11))
                 }
                 .toggleStyle(.checkbox)
-                .help(appState.loc.language == .portuguese ? "Não toca no aleatório de músicas" : "Skip when shuffling")
+                .help(appState.loc.english("Skip when shuffling", portuguese: "Não toca no aleatório de músicas"))
 
                 Toggle(isOn: $autoChapters) {
-                    Text(appState.loc.language == .portuguese ? "Capítulos (a cada 10 min)" : "Chapters (every 10m)")
+                    Text(appState.loc.english("Chapters (every 10m)", portuguese: "Capítulos (a cada 10 min)"))
                         .font(.system(size: 11))
                 }
                 .toggleStyle(.checkbox)
-                .help(appState.loc.language == .portuguese ? "Cria marcadores para avançar com o Click Wheel" : "Creates Click Wheel chapter markers")
+                .help(appState.loc.english("Creates Click Wheel chapter markers", portuguese: "Cria marcadores para avançar com o Click Wheel"))
             }
             .padding(.top, 4)
         }
         .padding(14)
         .background(Color.primary.opacity(0.03))
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: MonoPodTheme.groupRadius, style: .continuous))
     }
 
     // MARK: - Batch Queue & Subtitles Section
@@ -381,15 +377,15 @@ public struct AddVideoModalView: View {
     private var batchQueueSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(appState.loc.language == .portuguese ? "Arquivos & Legendas (.srt)" : "Files & Subtitles (.srt)")
+                Text(appState.loc.english("Files & Subtitles (.srt)", portuguese: "Arquivos & Legendas (.srt)"))
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
 
                 Spacer()
 
-                Text("\(selectedURLs.count) \(appState.loc.language == .portuguese ? "item(ns)" : "item(s)")")
+                Text("\(selectedURLs.count) \(appState.loc.english("item(s)", portuguese: "item(ns)"))")
                     .font(.system(size: 11))
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
             }
 
             LazyVStack(spacing: 6) {
@@ -398,12 +394,12 @@ public struct AddVideoModalView: View {
                         if videoKind == .tvShow {
                             Text("E\(startEpisodeNumber + index)")
                                 .font(.system(size: 11, weight: .bold, design: .rounded))
-                                .foregroundColor(MonoPodTheme.accentColor)
+                                .foregroundStyle(MonoPodTheme.accentColor)
                                 .frame(width: 32, alignment: .leading)
                         } else {
                             Image(systemName: "film")
                                 .font(.system(size: 11))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
 
                         Text(url.lastPathComponent)
@@ -418,7 +414,7 @@ public struct AddVideoModalView: View {
                             HStack(spacing: 4) {
                                 Image(systemName: "captions.bubble.fill")
                                     .font(.system(size: 11))
-                                    .foregroundColor(MonoPodTheme.accentColor)
+                                    .foregroundStyle(MonoPodTheme.accentColor)
                                 Text(srtURL.lastPathComponent)
                                     .font(.system(size: 10))
                                     .lineLimit(1)
@@ -430,7 +426,7 @@ public struct AddVideoModalView: View {
                                 } label: {
                                     Image(systemName: "xmark.circle")
                                         .font(.system(size: 10))
-                                        .foregroundColor(.secondary)
+                                        .foregroundStyle(.secondary)
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -439,12 +435,12 @@ public struct AddVideoModalView: View {
                             .background(MonoPodTheme.accentColor.opacity(0.12))
                             .clipShape(RoundedRectangle(cornerRadius: MonoPodTheme.badgeRadius, style: .continuous))
                         } else {
-                            Button(appState.loc.language == .portuguese ? "+ Legenda" : "+ Subtitle") {
+                            Button(appState.loc.english("+ Subtitle", portuguese: "+ Legenda")) {
                                 pickSubtitle(for: url)
                             }
                             .buttonStyle(.plain)
                             .font(.system(size: 10, weight: .medium))
-                            .foregroundColor(MonoPodTheme.accentColor)
+                            .foregroundStyle(MonoPodTheme.accentColor)
                         }
                     }
                     .padding(.horizontal, 10)
@@ -456,7 +452,7 @@ public struct AddVideoModalView: View {
         }
         .padding(14)
         .background(Color.primary.opacity(0.03))
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: MonoPodTheme.groupRadius, style: .continuous))
     }
 
     // MARK: - Poster Section
@@ -464,9 +460,9 @@ public struct AddVideoModalView: View {
     @ViewBuilder
     private var posterSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(appState.loc.language == .portuguese ? "Pôster / Capa do Vídeo" : "Video Poster / Artwork")
+            Text(appState.loc.english("Video Poster / Artwork", portuguese: "Pôster / Capa do Vídeo"))
                 .font(.system(size: 12, weight: .medium))
-                .foregroundColor(.secondary)
+                .foregroundStyle(.secondary)
 
             HStack(spacing: 16) {
                 ZStack {
@@ -475,43 +471,43 @@ public struct AddVideoModalView: View {
                             .resizable()
                             .aspectRatio(contentMode: .fill)
                     } else {
-                        RoundedRectangle(cornerRadius: 8)
+                        RoundedRectangle(cornerRadius: MonoPodTheme.controlRadius)
                             .fill(Color.primary.opacity(0.06))
                             .overlay(
                                 Image(systemName: "film")
                                     .font(.system(size: 24))
-                                    .foregroundColor(.secondary.opacity(0.5))
+                                    .foregroundStyle(.secondary.opacity(0.5))
                             )
                     }
                 }
                 .frame(width: 80, height: 110)
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: MonoPodTheme.controlRadius, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    RoundedRectangle(cornerRadius: MonoPodTheme.controlRadius, style: .continuous)
                         .stroke(Color.primary.opacity(0.1), lineWidth: 1)
                 )
 
                 VStack(alignment: .leading, spacing: 8) {
                     Text(posterImage == nil
-                        ? (appState.loc.language == .portuguese ? "Será extraído automaticamente do primeiro frame do vídeo." : "Will be automatically captured from video frame.")
-                        : (appState.loc.language == .portuguese ? "Pôster customizado definido." : "Custom poster set."))
+                        ? (appState.loc.english("Will be automatically captured from video frame.", portuguese: "Será extraído automaticamente do primeiro frame do vídeo."))
+                        : (appState.loc.english("Custom poster set.", portuguese: "Pôster customizado definido.")))
                         .font(.system(size: 11))
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
 
                     HStack(spacing: 8) {
-                        Button(appState.loc.language == .portuguese ? "Escolher Arquivo..." : "Choose File...") {
+                        Button(appState.loc.english("Choose File...", portuguese: "Escolher Arquivo...")) {
                             pickPosterImage()
                         }
                         .buttonStyle(LiquidGlassButton(isProminent: false))
 
                         if posterImage != nil {
-                            Button(appState.loc.language == .portuguese ? "Usar Frame Automático" : "Use Auto Frame") {
+                            Button(appState.loc.english("Use Auto Frame", portuguese: "Usar Frame Automático")) {
                                 posterImage = nil
                                 posterData = nil
                             }
                             .buttonStyle(.plain)
                             .font(.system(size: 11))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -521,7 +517,7 @@ public struct AddVideoModalView: View {
         }
         .padding(14)
         .background(Color.primary.opacity(0.03))
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: MonoPodTheme.groupRadius, style: .continuous))
     }
 
     // MARK: - Progress View
@@ -535,11 +531,11 @@ public struct AddVideoModalView: View {
             HStack(spacing: 8) {
                 Image(systemName: "bolt.fill")
                     .font(.system(size: 11, weight: .bold))
-                    .foregroundColor(MonoPodTheme.accentColor)
+                    .foregroundStyle(MonoPodTheme.accentColor)
 
                 Text("Apple Silicon Media Engine (VideoToolbox H.264 HW)")
                     .font(.system(size: 11, weight: .semibold, design: .rounded))
-                    .foregroundColor(MonoPodTheme.accentColor)
+                    .foregroundStyle(MonoPodTheme.accentColor)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 5)
@@ -558,7 +554,7 @@ public struct AddVideoModalView: View {
                             .resizable()
                             .aspectRatio(contentMode: .fill)
                     } else {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        RoundedRectangle(cornerRadius: MonoPodTheme.groupRadius, style: .continuous)
                             .fill(LinearGradient(
                                 colors: [MonoPodTheme.accentColor.opacity(0.25), Color.primary.opacity(0.04)],
                                 startPoint: .topLeading,
@@ -567,26 +563,26 @@ public struct AddVideoModalView: View {
                             .overlay(
                                 Image(systemName: "film.fill")
                                     .font(.system(size: 26))
-                                    .foregroundColor(MonoPodTheme.accentColor)
+                                    .foregroundStyle(MonoPodTheme.accentColor)
                             )
                     }
                 }
                 .frame(width: 64, height: 88)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: MonoPodTheme.groupRadius, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    RoundedRectangle(cornerRadius: MonoPodTheme.groupRadius, style: .continuous)
                         .stroke(Color.primary.opacity(0.1), lineWidth: 1)
                 )
 
                 VStack(alignment: .leading, spacing: 5) {
                     Text(batchTelemetry?.currentItemTitle ?? (selectedURLs.indices.contains(currentItemIndex) ? selectedURLs[currentItemIndex].lastPathComponent : "Vídeo"))
                         .font(.system(size: 14, weight: .bold, design: .rounded))
-                        .foregroundColor(.primary)
+                        .foregroundStyle(.primary)
                         .lineLimit(2)
 
                     Text(importStatusText)
                         .font(.system(size: 12))
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                         .lineLimit(1)
 
                     HStack(spacing: 6) {
@@ -608,7 +604,7 @@ public struct AddVideoModalView: View {
                            subtitleURLs[selectedURLs[currentItemIndex]] != nil {
                             Text("SRT")
                                 .font(.system(size: 10, weight: .semibold))
-                                .foregroundColor(.green)
+                                .foregroundStyle(.green)
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
                                 .background(Color.green.opacity(0.12))
@@ -621,9 +617,9 @@ public struct AddVideoModalView: View {
             }
             .padding(12)
             .background(Color.primary.opacity(0.03))
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: MonoPodTheme.containerRadius, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: MonoPodTheme.containerRadius, style: .continuous)
                     .stroke(Color.primary.opacity(0.08), lineWidth: 1)
             )
 
@@ -631,36 +627,36 @@ public struct AddVideoModalView: View {
             HStack(spacing: 10) {
                 telemetryCard(
                     icon: "gauge.with.dots.needle.bottom.50percent",
-                    title: appState.loc.language == .portuguese ? "Velocidade" : "Speed",
+                    title: appState.loc.english("Speed", portuguese: "Velocidade"),
                     value: (batchTelemetry?.conversionTelemetry?.speed ?? 0) > 0
                         ? String(format: "%.1fx", batchTelemetry!.conversionTelemetry!.speed)
                         : "—",
-                    caption: appState.loc.language == .portuguese ? "tempo real" : "real-time"
+                    caption: appState.loc.english("real-time", portuguese: "tempo real")
                 )
 
                 telemetryCard(
                     icon: "film",
-                    title: appState.loc.language == .portuguese ? "Taxa" : "FPS",
+                    title: appState.loc.english("FPS", portuguese: "Taxa"),
                     value: (batchTelemetry?.conversionTelemetry?.fps ?? 0) > 0
                         ? "\(Int(batchTelemetry!.conversionTelemetry!.fps)) fps"
                         : "—",
-                    caption: appState.loc.language == .portuguese ? "hardware" : "silicon"
+                    caption: appState.loc.english("silicon", portuguese: "hardware")
                 )
 
                 telemetryCard(
                     icon: "clock",
-                    title: appState.loc.language == .portuguese ? "Minutagem" : "Position",
+                    title: appState.loc.english("Position", portuguese: "Minutagem"),
                     value: formatDuration(batchTelemetry?.conversionTelemetry?.currentSeconds ?? 0),
                     caption: formatDuration(batchTelemetry?.conversionTelemetry?.totalSeconds ?? 0)
                 )
 
                 telemetryCard(
                     icon: "hourglass",
-                    title: appState.loc.language == .portuguese ? "Restante" : "Remaining",
+                    title: appState.loc.english("Remaining", portuguese: "Restante"),
                     value: (batchTelemetry?.conversionTelemetry?.remainingSeconds ?? 0) > 0
                         ? formatETA(batchTelemetry!.conversionTelemetry!.remainingSeconds)
                         : "—",
-                    caption: appState.loc.language == .portuguese ? "estimado" : "estimated"
+                    caption: appState.loc.english("estimated", portuguese: "estimado")
                 )
             }
 
@@ -669,13 +665,13 @@ public struct AddVideoModalView: View {
                 // Item Progress Bar
                 VStack(spacing: 5) {
                     HStack {
-                        Text(appState.loc.language == .portuguese ? "Progresso do Arquivo" : "Current File Progress")
+                        Text(appState.loc.english("Current File Progress", portuguese: "Progresso do Arquivo"))
                             .font(.system(size: 11, weight: .medium))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                         Spacer()
                         Text("\(Int((batchTelemetry?.currentItemProgress ?? overallProgress) * 100))%")
                             .font(.system(size: 11, weight: .bold, design: .rounded))
-                            .foregroundColor(.primary)
+                            .foregroundStyle(.primary)
                     }
 
                     ProgressView(value: batchTelemetry?.currentItemProgress ?? overallProgress, total: 1.0)
@@ -693,11 +689,11 @@ public struct AddVideoModalView: View {
                                 ? "Fila Geral (\(currentItemIndex + 1) de \(totalItemsCount))"
                                 : "Batch Queue (\(currentItemIndex + 1) of \(totalItemsCount))")
                                 .font(.system(size: 11, weight: .medium))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                             Spacer()
                             Text("\(Int(overallProgress * 100))%")
                                 .font(.system(size: 11, weight: .bold, design: .rounded))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                         }
 
                         ProgressView(value: overallProgress, total: 1.0)
@@ -710,14 +706,14 @@ public struct AddVideoModalView: View {
             }
             .padding(12)
             .background(Color.primary.opacity(0.03))
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: MonoPodTheme.containerRadius, style: .continuous))
 
             // Batch Queue mini-list if multiple items
             if totalItemsCount > 1 {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(appState.loc.language == .portuguese ? "Status da Fila" : "Queue Status")
+                    Text(appState.loc.english("Queue Status", portuguese: "Status da Fila"))
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
 
                     ScrollView {
                         LazyVStack(spacing: 4) {
@@ -725,33 +721,33 @@ public struct AddVideoModalView: View {
                                 HStack(spacing: 8) {
                                     if idx < currentItemIndex {
                                         Image(systemName: "checkmark.circle.fill")
-                                            .foregroundColor(.green)
+                                            .foregroundStyle(.green)
                                             .font(.system(size: 11))
                                     } else if idx == currentItemIndex {
                                         Image(systemName: "arrow.triangle.2.circlepath")
-                                            .foregroundColor(MonoPodTheme.accentColor)
+                                            .foregroundStyle(MonoPodTheme.accentColor)
                                             .font(.system(size: 11))
                                     } else {
                                         Image(systemName: "clock")
-                                            .foregroundColor(.secondary.opacity(0.6))
+                                            .foregroundStyle(.secondary.opacity(0.6))
                                             .font(.system(size: 11))
                                     }
 
                                     Text(url.lastPathComponent)
                                         .font(.system(size: 11))
-                                        .foregroundColor(idx == currentItemIndex ? .primary : .secondary)
+                                        .foregroundStyle(idx == currentItemIndex ? .primary : .secondary)
                                         .lineLimit(1)
                                         .truncationMode(.middle)
 
                                     Spacer()
 
                                     Text(idx < currentItemIndex
-                                        ? (appState.loc.language == .portuguese ? "Concluído" : "Completed")
+                                        ? (appState.loc.english("Completed", portuguese: "Concluído"))
                                         : (idx == currentItemIndex
                                             ? "\(Int((batchTelemetry?.currentItemProgress ?? 0) * 100))%"
-                                            : (appState.loc.language == .portuguese ? "Aguardando" : "Pending")))
+                                            : (appState.loc.english("Pending", portuguese: "Aguardando"))))
                                         .font(.system(size: 10, weight: .medium))
-                                        .foregroundColor(idx == currentItemIndex ? MonoPodTheme.accentColor : .secondary)
+                                        .foregroundStyle(idx == currentItemIndex ? MonoPodTheme.accentColor : .secondary)
                                 }
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 4)
@@ -773,29 +769,29 @@ public struct AddVideoModalView: View {
             HStack(spacing: 3) {
                 Image(systemName: icon)
                     .font(.system(size: 9))
-                    .foregroundColor(MonoPodTheme.accentColor)
+                    .foregroundStyle(MonoPodTheme.accentColor)
                 Text(title)
                     .font(.system(size: 10, weight: .medium))
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
             }
 
             Text(value)
                 .font(.system(size: 13, weight: .bold, design: .rounded))
-                .foregroundColor(.primary)
+                .foregroundStyle(.primary)
                 .lineLimit(1)
 
             Text(caption)
                 .font(.system(size: 9))
-                .foregroundColor(.secondary.opacity(0.8))
+                .foregroundStyle(.secondary.opacity(0.8))
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 7)
         .padding(.horizontal, 4)
         .background(Color.primary.opacity(0.03))
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: MonoPodTheme.controlRadius, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
+            RoundedRectangle(cornerRadius: MonoPodTheme.controlRadius, style: .continuous)
                 .stroke(Color.primary.opacity(0.06), lineWidth: 1)
         )
     }
@@ -836,7 +832,7 @@ public struct AddVideoModalView: View {
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = true
         panel.allowedContentTypes = supportedVideoExtensions.compactMap { UTType(filenameExtension: $0) }
-        panel.prompt = appState.loc.language == .portuguese ? "Selecionar" : "Select"
+        panel.prompt = appState.loc.english("Select", portuguese: "Selecionar")
 
         if panel.runModal() == .OK {
             processAddedFiles(panel.urls, append: append)
@@ -910,7 +906,7 @@ public struct AddVideoModalView: View {
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
         panel.allowedContentTypes = [UTType(filenameExtension: "srt")].compactMap { $0 }
-        panel.prompt = appState.loc.language == .portuguese ? "Selecionar Legenda" : "Select Subtitle"
+        panel.prompt = appState.loc.english("Select Subtitle", portuguese: "Selecionar Legenda")
 
         if panel.runModal() == .OK, let url = panel.url {
             subtitleURLs[videoURL] = url
@@ -1001,7 +997,7 @@ public struct AddVideoModalView: View {
         currentItemProgress = 0.0
         totalItemsCount = selectedURLs.count
         currentItemIndex = 0
-        importStatusText = appState.loc.language == .portuguese ? "Iniciando fila em lote..." : "Starting batch queue..."
+        importStatusText = appState.loc.english("Starting batch queue...", portuguese: "Iniciando fila em lote...")
 
         let items: [TrackImporter.VideoImportItem] = selectedURLs.enumerated().map { idx, url in
             let title: String

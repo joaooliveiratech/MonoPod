@@ -36,17 +36,6 @@ enum ImportFileCollector {
         }.value
     }
 
-    static func readImageData(at url: URL) async -> Data? {
-        await Task.detached(priority: .userInitiated) {
-            guard url.isFileURL,
-                  let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize,
-                  size > 0, size <= maxPosterBytes else {
-                return nil
-            }
-            return try? Data(contentsOf: url, options: .mappedIfSafe)
-        }.value
-    }
-
     private static func loadURL(from provider: NSItemProvider) async -> URL? {
         await withCheckedContinuation { continuation in
             _ = provider.loadObject(ofClass: URL.self) { url, _ in
@@ -523,7 +512,7 @@ struct RemoteArtworkThumbnail: View {
     let placeholderSymbol: String
 
     private var cornerRadius: CGFloat {
-        size >= 96 ? MonoPodTheme.cardRadius : MonoPodTheme.smallRadius
+        size >= 96 ? MonoPodTheme.cardRadius : MonoPodTheme.controlRadius
     }
 
     private var webURL: URL? {

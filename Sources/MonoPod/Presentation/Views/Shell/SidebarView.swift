@@ -1,13 +1,13 @@
 import SwiftUI
 
 public struct SidebarView: View {
-    @ObservedObject var appState: AppState
+    @Bindable var appState: AppState
 
     public var body: some View {
         VStack(spacing: 12) {
             if let device = appState.detector.selectedDevice {
                 VStack(alignment: .leading, spacing: 14) {
-                    HStack(spacing: 12) {
+                    HStack(spacing: 10) {
                         iPodDeviceIllustrationView(size: .small, modelName: device.modelName)
 
                         VStack(alignment: .leading, spacing: 2) {
@@ -16,11 +16,13 @@ public struct SidebarView: View {
                                 .lineLimit(1)
 
                             Text(device.modelName)
-                                .font(.system(size: 12))
-                                .foregroundColor(.secondary)
+                                .font(.system(size: 11))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
-
-                        Spacer()
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .layoutPriority(1)
 
                         SidebarIconButton(
                             systemName: appState.isSyncing ? "arrow.triangle.2.circlepath.circle.fill" : "arrow.triangle.2.circlepath",
@@ -72,16 +74,16 @@ public struct SidebarView: View {
                                     .frame(width: 7, height: 7)
                                 Text(report.healthStatus.localizedTitle(isPortuguese: appState.loc.language == .portuguese))
                                     .font(.system(size: 10, weight: .semibold))
-                                    .foregroundColor(.primary.opacity(0.85))
+                                    .foregroundStyle(.primary.opacity(0.85))
                                 Spacer()
                                 Text(report.storageTechnology == .flashMod ? "iFlash / SD" : "1.8\" HDD")
                                     .font(.system(size: 9, weight: .medium, design: .rounded))
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                             }
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
                             .background(Color.primary.opacity(0.04))
-                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            .clipShape(RoundedRectangle(cornerRadius: MonoPodTheme.badgeRadius, style: .continuous))
                         }
                         .buttonStyle(.plain)
                     }
@@ -95,7 +97,7 @@ public struct SidebarView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(appState.loc.tr(.library).uppercased())
                                 .font(.system(size: 11, weight: .semibold, design: .rounded))
-                                .foregroundColor(.secondary)
+                                .foregroundStyle(.secondary)
                                 .padding(.horizontal, 16)
 
                             ForEach(visibleLibraryTabs) { tab in
@@ -107,7 +109,7 @@ public struct SidebarView: View {
                             HStack {
                                 Text(appState.loc.tr(.playlists).uppercased())
                                     .font(.system(size: 11, weight: .semibold, design: .rounded))
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
 
                                 Spacer()
 
@@ -120,19 +122,19 @@ public struct SidebarView: View {
                                     Button {
                                         appState.openNewSmartPlaylistModal()
                                     } label: {
-                                        Label(appState.loc.language == .portuguese ? "Nova Lista Inteligente..." : "New Smart Playlist...", systemImage: "sparkles")
+                                        Label(appState.loc.english("New Smart Playlist...", portuguese: "Nova Lista Inteligente..."), systemImage: "sparkles")
                                     }
                                     if let device = appState.detector.selectedDevice, device.hardwareProfile.supportsVideo {
                                         Button {
                                             appState.openNewVideoPlaylistModal()
                                         } label: {
-                                            Label(appState.loc.language == .portuguese ? "Nova Playlist de Vídeo" : "New Video Playlist", systemImage: "film")
+                                            Label(appState.loc.english("New Video Playlist", portuguese: "Nova Playlist de Vídeo"), systemImage: "film")
                                         }
                                     }
                                 } label: {
                                     Image(systemName: "plus")
                                         .font(.system(size: 11, weight: .bold))
-                                        .foregroundColor(.secondary)
+                                        .foregroundStyle(.secondary)
                                 }
                                 .menuStyle(.borderlessButton)
                                 .menuIndicator(.hidden)
@@ -140,7 +142,7 @@ public struct SidebarView: View {
                             }
                             .padding(.horizontal, 16)
 
-                            allPlaylistsItem()
+                            allPlaylistsItem
 
                             ForEach(appState.musicPlaylistsList) { playlist in
                                 playlistItem(playlist: playlist)
@@ -162,27 +164,14 @@ public struct SidebarView: View {
                     .padding(.horizontal, 12)
 
                 if appState.selectedTab == .settings {
-                    Button {
+                    SidebarRow(
+                        title: appState.loc.english("Connect iPod", portuguese: "Conectar iPod"),
+                        systemImage: "ipod",
+                        isSelected: false
+                    ) {
                         appState.clearFilters()
                         appState.selectedTab = .allSongs
-                    } label: {
-                        HStack(spacing: 10) {
-                            Image(systemName: "ipod")
-                                .font(.system(size: 14, weight: .medium))
-                                .foregroundColor(.secondary)
-                                .frame(width: 20)
-
-                            Text(appState.loc.english("Connect iPod", portuguese: "Conectar iPod"))
-                                .font(.system(size: 13, weight: .regular))
-                                .foregroundColor(.primary)
-
-                            Spacer()
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
-                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
                     .padding(.horizontal, 12)
                 }
 
@@ -207,13 +196,13 @@ public struct SidebarView: View {
                     }
                 }
                 .buttonStyle(.plain)
-                .foregroundColor(.secondary)
+                .foregroundStyle(.secondary)
 
                 Spacer()
 
                 Text(MonoPodVersion.displayString)
                     .font(.system(size: 11, design: .monospaced))
-                    .foregroundColor(.secondary.opacity(0.8))
+                    .foregroundStyle(.secondary.opacity(0.8))
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 14)
@@ -227,7 +216,7 @@ public struct SidebarView: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    RoundedRectangle(cornerRadius: MonoPodTheme.groupRadius, style: .continuous)
                         .fill(Color.primary.opacity(0.06))
                         .frame(width: 36, height: 36)
 
@@ -288,214 +277,112 @@ public struct SidebarView: View {
         return [.allSongs, .artists, .albums, .audiobooks, .podcasts]
     }
 
-    @ViewBuilder
     private func sidebarItem(for tab: LibraryTab) -> some View {
-        let isSelected = appState.selectedTab == tab && appState.selectedPlaylist == nil
-
-        Button {
+        SidebarRow(
+            title: tab.title(loc: appState.loc),
+            systemImage: tab.iconName,
+            count: count(for: tab),
+            showsUnplayedDot: tab == .podcasts && appState.libraryDomainStats.unplayedPodcastCount > 0,
+            isLoading: tab == .allSongs && appState.detector.isLoadingLibrary,
+            isSelected: appState.selectedTab == tab && appState.selectedPlaylist == nil
+        ) {
             appState.clearFilters()
             appState.selectedTab = tab
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: tab.iconName)
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(isSelected ? MonoPodTheme.accentColor : .secondary)
-                    .frame(width: 20)
-
-                Text(tab.title(loc: appState.loc))
-                    .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
-                    .foregroundColor(isSelected ? MonoPodTheme.accentColor : .primary)
-
-                Spacer()
-
-                if tab == .allSongs {
-                    if appState.detector.isLoadingLibrary {
-                        ProgressView()
-                            .controlSize(.small)
-                    } else {
-                        let count = appState.libraryDomainStats.musicCount
-                        if count > 0 {
-                            Text("\(count)")
-                                .font(.system(size: 12, weight: .regular, design: .rounded))
-                                .foregroundColor(isSelected ? MonoPodTheme.accentColor : .secondary)
-                        }
-                    }
-                } else if tab == .artists {
-                    let count = appState.artistsList.count
-                    if count > 0 {
-                        Text("\(count)")
-                            .font(.system(size: 12, weight: .regular, design: .rounded))
-                            .foregroundColor(isSelected ? MonoPodTheme.accentColor : .secondary)
-                    }
-                } else if tab == .albums {
-                    let count = appState.albumsList.count
-                    if count > 0 {
-                        Text("\(count)")
-                            .font(.system(size: 12, weight: .regular, design: .rounded))
-                            .foregroundColor(isSelected ? MonoPodTheme.accentColor : .secondary)
-                    }
-                } else if tab == .audiobooks {
-                    let total = appState.libraryDomainStats.audiobookCount
-                    if total > 0 {
-                        Text("\(total)")
-                            .font(.system(size: 12, weight: .regular, design: .rounded))
-                            .foregroundColor(isSelected ? MonoPodTheme.accentColor : .secondary)
-                    }
-                } else if tab == .podcasts {
-                    let unplayed = appState.libraryDomainStats.unplayedPodcastCount
-                    let total = appState.libraryDomainStats.podcastCount
-                    if unplayed > 0 {
-                        HStack(spacing: 5) {
-                            Circle()
-                                .fill(Color.blue)
-                                .frame(width: 7, height: 7)
-                            Text("\(unplayed)")
-                                .font(.system(size: 12, weight: .medium, design: .rounded))
-                                .foregroundColor(isSelected ? MonoPodTheme.accentColor : .secondary)
-                        }
-                    } else if total > 0 {
-                        Text("\(total)")
-                            .font(.system(size: 12, weight: .regular, design: .rounded))
-                            .foregroundColor(isSelected ? MonoPodTheme.accentColor : .secondary)
-                    }
-                } else if tab == .videos {
-                    let count = appState.libraryDomainStats.videoCount
-                    if count > 0 {
-                        Text("\(count)")
-                            .font(.system(size: 12, weight: .regular, design: .rounded))
-                            .foregroundColor(isSelected ? MonoPodTheme.accentColor : .secondary)
-                    }
-                }
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(isSelected ? MonoPodTheme.accentColor.opacity(0.16) : Color.clear)
-            )
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
     }
 
-    @ViewBuilder
-    private func allPlaylistsItem() -> some View {
-        let isSelected = appState.selectedTab == .playlists && appState.selectedPlaylist == nil
+    private func count(for tab: LibraryTab) -> Int {
+        let stats = appState.libraryDomainStats
+        switch tab {
+        case .allSongs: return stats.musicCount
+        case .artists: return appState.artistsList.count
+        case .albums: return appState.albumsList.count
+        case .audiobooks: return stats.audiobookCount
+        case .podcasts: return stats.unplayedPodcastCount > 0 ? stats.unplayedPodcastCount : stats.podcastCount
+        case .videos: return stats.videoCount
+        case .playlists, .settings: return 0
+        }
+    }
 
-        Button {
+    private var allPlaylistsItem: some View {
+        let supportsVideo = appState.detector.selectedDevice?.hardwareProfile.supportsVideo == true
+        return SidebarRow(
+            title: appState.loc.tr(.allPlaylists),
+            systemImage: "square.grid.2x2",
+            count: appState.musicPlaylistsList.count + (supportsVideo ? appState.videoPlaylistsList.count : 0),
+            isSelected: appState.selectedTab == .playlists && appState.selectedPlaylist == nil
+        ) {
             appState.clearFilters()
-            appState.selectedPlaylist = nil
             appState.selectedTab = .playlists
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "square.grid.2x2")
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(isSelected ? MonoPodTheme.accentColor : .secondary)
-                    .frame(width: 20)
-
-                Text(appState.loc.tr(.allPlaylists))
-                    .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
-                    .foregroundColor(isSelected ? MonoPodTheme.accentColor : .primary)
-
-                Spacer()
-
-                let count = appState.musicPlaylistsList.count + (appState.detector.selectedDevice?.hardwareProfile.supportsVideo == true ? appState.videoPlaylistsList.count : 0)
-                if count > 0 {
-                    Text("\(count)")
-                        .font(.system(size: 12, weight: .regular, design: .rounded))
-                        .foregroundColor(isSelected ? MonoPodTheme.accentColor : .secondary)
-                }
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(isSelected ? MonoPodTheme.accentColor.opacity(0.16) : Color.clear)
-            )
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
     }
 
-    @ViewBuilder
     private func playlistItem(playlist: iPodPlaylist) -> some View {
-        let isSelected = appState.selectedTab == .playlists && appState.selectedPlaylist?.id == playlist.id
-
-        Button {
+        SidebarRow(
+            title: playlist.name,
+            systemImage: playlist.symbolName,
+            count: playlist.trackIDs.count,
+            isSelected: appState.selectedTab == .playlists && appState.selectedPlaylist?.id == playlist.id
+        ) {
+            appState.clearFilters()
             appState.selectedPlaylistTypeFilter = playlist.isVideo ? .videos : .music
             appState.selectedTab = .playlists
             appState.selectedPlaylist = playlist
-        } label: {
+        }
+        .contextMenu { PlaylistMenuItems(playlist: playlist, appState: appState) }
+    }
+}
+
+private struct SidebarRow: View {
+    let title: String
+    let systemImage: String
+    var count = 0
+    var showsUnplayedDot = false
+    var isLoading = false
+    let isSelected: Bool
+    let action: () -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
             HStack(spacing: 10) {
-                Image(systemName: playlist.isVideo ? "film" : (playlist.isSmart ? "sparkles" : "music.note"))
+                Image(systemName: systemImage)
                     .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(isSelected ? MonoPodTheme.accentColor : (playlist.isSmart ? MonoPodTheme.accentColor.opacity(0.8) : .secondary))
+                    .foregroundStyle(isSelected ? MonoPodTheme.accentColor : Color.secondary)
                     .frame(width: 20)
 
-                Text(playlist.name)
+                Text(title)
                     .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
-                    .foregroundColor(isSelected ? MonoPodTheme.accentColor : .primary)
+                    .foregroundStyle(isSelected ? MonoPodTheme.accentColor : Color.primary)
                     .lineLimit(1)
 
-                Spacer()
+                Spacer(minLength: 4)
 
-                if playlist.isVideo {
-                    MonoPodBadge(
-                        appState.loc.english("VIDEO", portuguese: "VÍDEO"),
-                        tint: isSelected ? MonoPodTheme.accentColor : .secondary
-                    )
-                } else if playlist.isSmart {
-                    MonoPodBadge(
-                        appState.loc.english("SMART", portuguese: "INTELIGENTE"),
-                        tint: isSelected ? MonoPodTheme.accentColor : MonoPodTheme.accentColor.opacity(0.85)
-                    )
-                } else {
-                    MonoPodBadge(
-                        appState.loc.english("MUSIC", portuguese: "MÚSICA"),
-                        tint: isSelected ? MonoPodTheme.accentColor : .secondary.opacity(0.8)
-                    )
+                if isLoading {
+                    ProgressView()
+                        .controlSize(.small)
+                } else if count > 0 {
+                    if showsUnplayedDot {
+                        Circle()
+                            .fill(MonoPodTheme.secondaryAccent)
+                            .frame(width: 7, height: 7)
+                    }
+                    Text("\(count)")
+                        .font(.system(size: 12).monospacedDigit())
+                        .foregroundStyle(isSelected ? MonoPodTheme.accentColor : Color.secondary)
                 }
-
-                Text("\(playlist.trackIDs.count)")
-                    .font(.system(size: 12, weight: .regular, design: .rounded))
-                    .foregroundColor(isSelected ? MonoPodTheme.accentColor : .secondary)
             }
             .padding(.horizontal, 12)
-            .padding(.vertical, 7)
+            .frame(height: 30)
             .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(isSelected ? MonoPodTheme.accentColor.opacity(0.16) : Color.clear)
+                RoundedRectangle(cornerRadius: MonoPodTheme.controlRadius, style: .continuous)
+                    .fill(isSelected ? MonoPodTheme.accentColor.opacity(0.14) : (isHovered ? Color.primary.opacity(0.05) : Color.clear))
             )
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .contextMenu {
-            Button {
-                appState.playlistToAddSongs = playlist
-            } label: {
-                Label(playlist.isVideo ? (appState.loc.language == .portuguese ? "Adicionar Vídeos" : "Add Videos") : appState.loc.tr(.addSongsToPlaylist), systemImage: "plus")
-            }
-
-            Button {
-                appState.playlistToEdit = playlist
-            } label: {
-                Label(appState.loc.tr(.editPlaylist), systemImage: "pencil")
-            }
-
-            Button {
-                appState.exportPlaylistToM3U(playlist: playlist)
-            } label: {
-                Label(appState.loc.english("Export as M3U8…", portuguese: "Exportar como M3U8…"), systemImage: "square.and.arrow.up")
-            }
-
-            Divider()
-
-            Button(role: .destructive) {
-                appState.confirmDeletePlaylist(playlist: playlist)
-            } label: {
-                Label(appState.loc.tr(.deletePlaylist), systemImage: "trash")
-            }
-        }
+        .onHover { isHovered = $0 }
     }
 }
 
@@ -521,7 +408,7 @@ private struct SidebarIconButton: View {
                         .font(.system(size: 15))
                 }
             }
-            .foregroundColor(
+            .foregroundStyle(
                 disabled
                     ? Color.secondary.opacity(0.3)
                     : (isAccent ? MonoPodTheme.accentColor : (isHovered ? .primary : .secondary))
